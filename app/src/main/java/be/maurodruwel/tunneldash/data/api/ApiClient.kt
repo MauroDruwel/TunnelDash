@@ -1,5 +1,6 @@
 package be.maurodruwel.tunneldash.data.api
 
+import be.maurodruwel.tunneldash.BuildConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.OkHttpClient
@@ -15,7 +16,12 @@ object ApiClient {
         .build()
     
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
+        // Only log headers in production to avoid exposing sensitive data
+        level = if (BuildConfig.DEBUG) {
+            HttpLoggingInterceptor.Level.BODY
+        } else {
+            HttpLoggingInterceptor.Level.BASIC
+        }
     }
     
     private val okHttpClient = OkHttpClient.Builder()

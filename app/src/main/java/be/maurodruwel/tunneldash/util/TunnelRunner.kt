@@ -106,7 +106,18 @@ class TunnelRunner(private val context: Context) {
     suspend fun getTunnelOutput(hostname: String): String? = withContext(Dispatchers.IO) {
         try {
             val tunnelProcess = _runningTunnels.value[hostname]
-            tunnelProcess?.process?.inputStream?.bufferedReader()?.readText()
+            // Read limited output to avoid blocking/memory issues
+            tunnelProcess?.process?.inputStream?.bufferedReader()?.use { reader ->
+                val buffer = StringBuilder()
+                var line: String?
+                var lineCount = 0
+                val maxLines = 100
+                while (reader.readLine().also { line = it } != null && lineCount < maxLines) {
+                    buffer.appendLine(line)
+                    lineCount++
+                }
+                buffer.toString()
+            }
         } catch (e: Exception) {
             null
         }

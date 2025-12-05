@@ -77,8 +77,8 @@ class CloudflaredRepository(private val context: Context) {
                 }
             }
             
-            // Make executable
-            cloudflaredFile.setExecutable(true)
+            // Make executable (owner only for security)
+            cloudflaredFile.setExecutable(true, true)
             
             Result.success(cloudflaredFile)
         } catch (e: Exception) {

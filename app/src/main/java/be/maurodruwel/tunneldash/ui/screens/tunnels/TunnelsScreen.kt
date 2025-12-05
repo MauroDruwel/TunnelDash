@@ -112,12 +112,12 @@ fun TunnelsScreen(
     }
     
     // Port input dialog
-    if (showPortDialog != null) {
+    showPortDialog?.let { tunnel ->
         PortInputDialog(
-            tunnel = showPortDialog!!,
+            tunnel = tunnel,
             onDismiss = { showPortDialog = null },
             onConfirm = { port ->
-                onConnect(showPortDialog!!, port)
+                onConnect(tunnel, port)
                 showPortDialog = null
             }
         )
