@@ -4,18 +4,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tunnel
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,25 +42,21 @@ class MainActivity : ComponentActivity() {
 fun TunnelDashApp() {
     val context = LocalContext.current
     val viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory(context))
-    
+
     val firstSetupComplete by viewModel.firstSetupComplete.collectAsState()
     val setupStep by viewModel.setupStep.collectAsState()
-    val cloudflaredVersion by viewModel.cloudflaredVersion.collectAsState()
-    val downloadProgress by viewModel.downloadProgress.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
-    
+
     if (!firstSetupComplete) {
         SetupScreen(
             currentStep = setupStep,
-            cloudflaredVersion = cloudflaredVersion,
-            downloadProgress = downloadProgress,
             isLoading = isLoading,
             error = error,
-            onCheckVersion = viewModel::checkForCloudflaredVersion,
-            onDownloadCloudflared = viewModel::downloadCloudflared,
+            onGetStarted = { viewModel.onGetStarted() },
             onApiTokenEntered = viewModel::verifyAndSaveApiToken,
-            onSetupComplete = viewModel::completeSetup
+            onSetupComplete = viewModel::completeSetup,
+            clearError = viewModel::clearError
         )
     } else {
         MainAppContent(viewModel = viewModel)
@@ -69,29 +66,20 @@ fun TunnelDashApp() {
 @Composable
 private fun MainAppContent(viewModel: MainViewModel) {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.TUNNELS) }
-    
-    // Load tunnels when first displayed
+
     val tunnels by viewModel.tunnels.collectAsState()
-    val runningTunnels by viewModel.runningTunnels.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
     val apiToken by viewModel.apiToken.collectAsState()
-    val autoCheckUpdates by viewModel.autoCheckUpdates.collectAsState()
-    val cloudflaredDetails by viewModel.cloudflaredDetails.collectAsState()
-    val latestVersion by viewModel.latestVersion.collectAsState()
-    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
-    
-    // Load tunnels on first composition
+    val isTokenValid by viewModel.isTokenValid.collectAsState()
+
     LaunchedEffect(Unit) {
         viewModel.loadTunnels()
-        if (autoCheckUpdates) {
-            viewModel.checkForUpdates()
-        }
     }
-    
+
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            AppDestinations.entries.forEach { destination ->
+            AppDestinations.values().forEach { destination ->
                 item(
                     icon = {
                         Icon(
@@ -110,26 +98,22 @@ private fun MainAppContent(viewModel: MainViewModel) {
             AppDestinations.TUNNELS -> {
                 TunnelsScreen(
                     tunnels = tunnels,
-                    runningTunnels = runningTunnels,
                     isLoading = isLoading,
                     error = error,
-                    onRefresh = viewModel::loadTunnels,
-                    onConnect = { tunnel, port -> viewModel.connectTunnel(tunnel, port) },
-                    onDisconnect = viewModel::disconnectTunnel
+                    onRefresh = viewModel::loadTunnels
                 )
             }
             AppDestinations.SETTINGS -> {
                 SettingsScreen(
                     apiToken = apiToken,
-                    autoCheckUpdates = autoCheckUpdates,
-                    cloudflaredDetails = cloudflaredDetails,
-                    latestVersion = latestVersion,
-                    isCheckingUpdate = isCheckingUpdate,
+                    isTokenValid = isTokenValid,
+                    isLoading = isLoading,
+                    error = error,
                     onApiTokenChange = viewModel::updateApiToken,
-                    onAutoCheckUpdatesChange = viewModel::updateAutoCheckUpdates,
-                    onCheckForUpdates = viewModel::checkForUpdates,
-                    onUpdateCloudflared = viewModel::updateCloudflared,
-                    onClearData = viewModel::clearAllData
+                    onApiTokenInputChanged = viewModel::onApiTokenInputChanged,
+                    onVerifyApiToken = viewModel::verifyApiToken,
+                    onClearData = viewModel::clearAllData,
+                    clearError = viewModel::clearError
                 )
             }
         }
@@ -140,6 +124,6 @@ enum class AppDestinations(
     val label: String,
     val icon: ImageVector,
 ) {
-    TUNNELS("Tunnels", Icons.Default.Tunnel),
+    TUNNELS("Tunnels", Icons.Default.AccountBalance),
     SETTINGS("Settings", Icons.Default.Settings),
 }
