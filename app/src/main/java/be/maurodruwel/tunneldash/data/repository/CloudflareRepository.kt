@@ -83,7 +83,8 @@ class CloudflareRepository {
                             hostname = dnsRecord.name,
                             port = port,
                             service = service,
-                            isConnected = tunnel.status == "active" ||
+                            // Tunnel is connected if status is "healthy" or has active connections
+                            isConnected = tunnel.status == "healthy" ||
                                 (tunnel.connections?.isNotEmpty() == true)
                         )
                     )
@@ -97,7 +98,7 @@ class CloudflareRepository {
                             hostname = "${tunnel.name}.cfargotunnel.com",
                             port = null,
                             service = tunnel.name,
-                            isConnected = tunnel.status == "active"
+                            isConnected = tunnel.status == "healthy"
                         )
                     )
                 }

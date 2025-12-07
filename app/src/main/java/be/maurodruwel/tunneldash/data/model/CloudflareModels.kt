@@ -8,8 +8,9 @@ import com.squareup.moshi.JsonClass
 data class CloudflareResponse<T>(
     @Json(name = "success") val success: Boolean,
     @Json(name = "errors") val errors: List<CloudflareError>,
-    @Json(name = "messages") val messages: List<String>,
-    @Json(name = "result") val result: T?
+    @Json(name = "messages") val messages: List<CloudflareMessage>,
+    @Json(name = "result") val result: T?,
+    @Json(name = "result_info") val resultInfo: ResultInfo? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -18,20 +19,49 @@ data class CloudflareError(
     @Json(name = "message") val message: String
 )
 
-// Tunnel Models
+@JsonClass(generateAdapter = true)
+data class CloudflareMessage(
+    @Json(name = "code") val code: Int? = null,
+    @Json(name = "message") val message: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ResultInfo(
+    @Json(name = "count") val count: Int? = null,
+    @Json(name = "page") val page: Int? = null,
+    @Json(name = "per_page") val perPage: Int? = null,
+    @Json(name = "total_count") val totalCount: Int? = null
+)
+
+// Cloudflared Tunnel Models - based on /accounts/{account_id}/cfd_tunnel API
+// See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
 @JsonClass(generateAdapter = true)
 data class CloudflareTunnel(
     @Json(name = "id") val id: String,
     @Json(name = "name") val name: String,
-    @Json(name = "status") val status: String?,
-    @Json(name = "created_at") val createdAt: String?,
-    @Json(name = "connections") val connections: List<TunnelConnection>?
+    @Json(name = "status") val status: String?, // "inactive", "degraded", "healthy", "down"
+    @Json(name = "account_tag") val accountTag: String? = null,
+    @Json(name = "config_src") val configSrc: String? = null, // "cloudflare" or "local"
+    @Json(name = "connections") val connections: List<TunnelConnection>? = null,
+    @Json(name = "conns_active_at") val connsActiveAt: String? = null,
+    @Json(name = "conns_inactive_at") val connsInactiveAt: String? = null,
+    @Json(name = "created_at") val createdAt: String? = null,
+    @Json(name = "deleted_at") val deletedAt: String? = null,
+    @Json(name = "metadata") val metadata: Map<String, Any>? = null,
+    @Json(name = "remote_config") val remoteConfig: Boolean? = null,
+    @Json(name = "tun_type") val tunType: String? = null // "cfd_tunnel"
 )
 
 @JsonClass(generateAdapter = true)
 data class TunnelConnection(
-    @Json(name = "id") val id: String?,
-    @Json(name = "is_pending_reconnect") val isPendingReconnect: Boolean?
+    @Json(name = "id") val id: String? = null,
+    @Json(name = "client_id") val clientId: String? = null,
+    @Json(name = "client_version") val clientVersion: String? = null,
+    @Json(name = "colo_name") val coloName: String? = null,
+    @Json(name = "is_pending_reconnect") val isPendingReconnect: Boolean? = null,
+    @Json(name = "opened_at") val openedAt: String? = null,
+    @Json(name = "origin_ip") val originIp: String? = null,
+    @Json(name = "uuid") val uuid: String? = null
 )
 
 // DNS Record Models
@@ -41,9 +71,9 @@ data class DnsRecord(
     @Json(name = "name") val name: String,
     @Json(name = "type") val type: String,
     @Json(name = "content") val content: String,
-    @Json(name = "comment") val comment: String?,
-    @Json(name = "proxied") val proxied: Boolean?,
-    @Json(name = "ttl") val ttl: Int?
+    @Json(name = "comment") val comment: String? = null,
+    @Json(name = "proxied") val proxied: Boolean? = null,
+    @Json(name = "ttl") val ttl: Int? = null
 )
 
 // Zone Models
@@ -51,7 +81,7 @@ data class DnsRecord(
 data class CloudflareZone(
     @Json(name = "id") val id: String,
     @Json(name = "name") val name: String,
-    @Json(name = "status") val status: String?
+    @Json(name = "status") val status: String? = null
 )
 
 // Account Models
