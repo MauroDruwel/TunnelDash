@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,12 +22,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Rocket
@@ -32,12 +37,15 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,7 +54,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,8 +63,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -71,20 +81,34 @@ fun SetupScreen(
     currentStep: SetupStep,
     isLoading: Boolean,
     error: String?,
+    tokenVerified: Boolean,
     onGetStarted: () -> Unit,
+    onTermuxStepComplete: () -> Unit,
     onApiTokenEntered: (String) -> Unit,
     onSetupComplete: () -> Unit,
     clearError: () -> Unit
 ) {
-    val scrollState = rememberScrollState()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text("TunnelDash Setup") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+            LargeTopAppBar(
+                title = {
+                    Text(
+                        text = when (currentStep) {
+                            SetupStep.WELCOME -> "Welcome"
+                            SetupStep.TERMUX_INSTRUCTIONS -> "Install Termux"
+                            SetupStep.API_TOKEN -> "Connect Cloudflare"
+                            SetupStep.COMPLETE -> "All Set!"
+                        }
+                    )
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
@@ -94,10 +118,11 @@ fun SetupScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp)
-                .verticalScroll(scrollState),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Progress indicator
             SetupProgressIndicator(currentStep = currentStep)
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -105,75 +130,83 @@ fun SetupScreen(
             when (currentStep) {
                 SetupStep.WELCOME -> WelcomeStep(onContinue = onGetStarted)
                 SetupStep.TERMUX_INSTRUCTIONS -> TermuxInstructionsStep(
-                    onContinue = { /* Navigate to next step */ }
+                    snackbarHostState = snackbarHostState,
+                    onContinue = onTermuxStepComplete
                 )
                 SetupStep.API_TOKEN -> ApiTokenStep(
                     isLoading = isLoading,
                     error = error,
+                    tokenVerified = tokenVerified,
+                    snackbarHostState = snackbarHostState,
                     onTokenEntered = onApiTokenEntered,
                     clearError = clearError
                 )
                 SetupStep.COMPLETE -> CompleteStep(onFinish = onSetupComplete)
             }
+            
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }
 
 @Composable
 private fun SetupProgressIndicator(currentStep: SetupStep) {
-    val steps = SetupStep.values()
+    val steps = SetupStep.entries
     val currentIndex = steps.indexOf(currentStep).coerceAtLeast(0)
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         steps.forEachIndexed { index, step ->
             val isCompleted = index < currentIndex
             val isCurrent = step == currentStep
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    if (isCompleted) {
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    } else {
-                        Surface(
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = if (isCurrent) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "${index + 1}",
-                                    color = if (isCurrent) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
+            // Step circle
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            isCompleted -> MaterialTheme.colorScheme.primary
+                            isCurrent -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
                         }
-                    }
+                    )
+            ) {
+                if (isCompleted) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    Text(
+                        text = "${index + 1}",
+                        color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = step.title,
-                    style = MaterialTheme.typography.labelSmall,
-                    textAlign = TextAlign.Center,
-                    color = if (isCurrent || isCompleted)
-                        MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+            }
+
+            // Connector line (except after last step)
+            if (index < steps.size - 1) {
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(2.dp)
+                        .background(
+                            if (index < currentIndex) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
                 )
             }
         }
@@ -187,25 +220,35 @@ private fun WelcomeStep(onContinue: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Icon(
-            Icons.Default.Terminal,
-            contentDescription = null,
-            modifier = Modifier.size(120.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        // Hero icon
+        Surface(
+            modifier = Modifier.size(140.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.Terminal,
+                    contentDescription = null,
+                    modifier = Modifier.size(72.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         Text(
-            text = "Welcome to TunnelDash",
-            style = MaterialTheme.typography.headlineMedium,
+            text = "TunnelDash",
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "This app helps you manage your Cloudflare Tunnels by generating the necessary commands to run in Termux.",
+            text = "Manage your Cloudflare Tunnels with ease. Generate commands to run in Termux and connect to your services securely.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -215,64 +258,178 @@ private fun WelcomeStep(onContinue: () -> Unit) {
 
         Button(
             onClick = onContinue,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
         ) {
-            Text("Get Started")
+            Text("Get Started", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.width(8.dp))
-            Icon(Icons.Default.ArrowForward, contentDescription = null)
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
         }
     }
 }
 
 @Composable
-fun TermuxInstructionsStep(onContinue: () -> Unit) {
+fun TermuxInstructionsStep(
+    snackbarHostState: SnackbarHostState,
+    onContinue: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(
-            text = "Install Termux and cloudflared",
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "This app requires Termux and the cloudflared package to be installed.",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedButton(
-            onClick = {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/en/packages/com.termux/"))
-                context.startActivity(intent)
-            },
-            modifier = Modifier.fillMaxWidth()
+        // Hero icon
+        Surface(
+            modifier = Modifier.size(100.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer
         ) {
-            Text("Install Termux from F-Droid")
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(52.dp),
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
         }
+
         Spacer(modifier = Modifier.height(24.dp))
+
         Text(
-            text = "Once Termux is installed, open it and run the following command:",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center
+            text = "This app requires Termux with cloudflared installed to work.",
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // Step 1: Install Termux
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.size(28.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                "1",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        "Install Termux",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    "Download Termux from F-Droid (Play Store version is outdated)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                FilledTonalButton(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/en/packages/com.termux/"))
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Download, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open F-Droid")
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
-        CommandBox(command = "pkg install cloudflared", snackbarHostState = snackbarHostState)
-        Spacer(modifier = Modifier.height(24.dp))
+
+        // Step 2: Install cloudflared
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.size(28.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                "2",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        "Install cloudflared",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    "Open Termux and run this command:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                CommandBox(
+                    command = "pkg install cloudflared",
+                    snackbarHostState = snackbarHostState
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
         Button(
+            onClick = onContinue,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Text("I've Installed Termux & cloudflared", style = MaterialTheme.typography.titleMedium)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
             onClick = onContinue,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Continue")
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(Icons.Default.ArrowForward, contentDescription = null)
+            Text("Skip for now")
         }
-        SnackbarHost(hostState = snackbarHostState)
     }
 }
 
@@ -281,7 +438,7 @@ fun CommandBox(command: String, snackbarHostState: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
@@ -292,9 +449,9 @@ fun CommandBox(command: String, snackbarHostState: SnackbarHostState) {
                     snackbarHostState.showSnackbar("Command copied to clipboard")
                 }
             },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp
     ) {
         Row(
             modifier = Modifier
@@ -306,8 +463,10 @@ fun CommandBox(command: String, snackbarHostState: SnackbarHostState) {
             Text(
                 text = command,
                 fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
+            Spacer(modifier = Modifier.width(12.dp))
             Icon(
                 imageVector = Icons.Default.ContentCopy,
                 contentDescription = "Copy command",
@@ -321,6 +480,8 @@ fun CommandBox(command: String, snackbarHostState: SnackbarHostState) {
 private fun ApiTokenStep(
     isLoading: Boolean,
     error: String?,
+    tokenVerified: Boolean,
+    snackbarHostState: SnackbarHostState,
     onTokenEntered: (String) -> Unit,
     clearError: () -> Unit
 ) {
@@ -332,31 +493,41 @@ private fun ApiTokenStep(
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Icon(
-            Icons.Default.Key,
-            contentDescription = null,
-            modifier = Modifier.size(80.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        // Hero icon
+        Surface(
+            modifier = Modifier.size(100.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.tertiaryContainer
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.Key,
+                    contentDescription = null,
+                    modifier = Modifier.size(52.dp),
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Cloudflare API Token",
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center
+            text = "Enter your Cloudflare API token to discover your tunnels.",
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Enter your Cloudflare API token to access your tunnels. You can create a token in the Cloudflare dashboard with the required permissions.",
+            text = "Create a token with 'Read' permissions for Account and Zone resources.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         OutlinedTextField(
             value = token,
@@ -378,12 +549,18 @@ private fun ApiTokenStep(
                     )
                 }
             },
-            isError = error != null
+            isError = error != null,
+            enabled = !isLoading && !tokenVerified
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        AnimatedVisibility(visible = error != null) {
+        // Error message
+        AnimatedVisibility(
+            visible = error != null,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -399,10 +576,43 @@ private fun ApiTokenStep(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = error ?: "",
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+
+        // Success message
+        AnimatedVisibility(
+            visible = tokenVerified,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "Token verified successfully!",
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -412,21 +622,27 @@ private fun ApiTokenStep(
 
         Button(
             onClick = { onTokenEntered(token) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = token.isNotBlank() && !isLoading
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            enabled = token.isNotBlank() && !isLoading && !tokenVerified
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(24.dp),
                     color = MaterialTheme.colorScheme.onPrimary,
                     strokeWidth = 2.dp
                 )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text("Verifying...", style = MaterialTheme.typography.titleMedium)
+            } else if (tokenVerified) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Verifying...")
+                Text("Verified!", style = MaterialTheme.typography.titleMedium)
             } else {
-                Text("Continue")
+                Text("Verify & Continue", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.width(8.dp))
-                Icon(Icons.Default.ArrowForward, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
             }
         }
     }
@@ -439,25 +655,35 @@ private fun CompleteStep(onFinish: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Icon(
-            Icons.Default.CheckCircle,
-            contentDescription = null,
-            modifier = Modifier.size(120.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        // Hero icon
+        Surface(
+            modifier = Modifier.size(140.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(72.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         Text(
-            text = "Setup Complete!",
-            style = MaterialTheme.typography.headlineMedium,
+            text = "You're All Set!",
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "You're all set! TunnelDash is now configured and ready to generate commands for your Cloudflare Tunnels.",
+            text = "TunnelDash is ready to help you manage your Cloudflare Tunnels. Generate commands and run them in Termux to connect.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -467,11 +693,16 @@ private fun CompleteStep(onFinish: () -> Unit) {
 
         Button(
             onClick = onFinish,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary
+            )
         ) {
-            Text("Start Using TunnelDash")
-            Spacer(modifier = Modifier.width(8.dp))
             Icon(Icons.Default.Rocket, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Start Using TunnelDash", style = MaterialTheme.typography.titleMedium)
         }
     }
 }

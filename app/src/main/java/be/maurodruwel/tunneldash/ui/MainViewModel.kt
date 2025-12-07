@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -20,9 +21,17 @@ class MainViewModel(
     private val cloudflareRepository: CloudflareRepository
 ) : ViewModel() {
 
+    // Initialization state - prevents setup screen flash
+    private val _isInitialized = MutableStateFlow(false)
+    val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
+
     // Setup state
     private val _setupStep = MutableStateFlow(SetupStep.WELCOME)
     val setupStep: StateFlow<SetupStep> = _setupStep.asStateFlow()
+
+    // Token verification success state
+    private val _tokenVerified = MutableStateFlow(false)
+    val tokenVerified: StateFlow<Boolean> = _tokenVerified.asStateFlow()
 
     // General state
     private val _isLoading = MutableStateFlow(false)
@@ -44,14 +53,27 @@ class MainViewModel(
     )
 
     val firstSetupComplete = preferences.firstSetupComplete.stateIn(
-        viewModelScope, SharingStarted.Lazily, false
+        viewModelScope, SharingStarted.Eagerly, false
     )
 
     val selectedAccountId = preferences.selectedAccountId.stateIn(
         viewModelScope, SharingStarted.Lazily, null
     )
 
+    init {
+        // Initialize the app state
+        viewModelScope.launch {
+            // Wait for preferences to load
+            preferences.firstSetupComplete.first()
+            _isInitialized.value = true
+        }
+    }
+
     fun onGetStarted() {
+        _setupStep.value = SetupStep.TERMUX_INSTRUCTIONS
+    }
+
+    fun onTermuxStepComplete() {
         _setupStep.value = SetupStep.API_TOKEN
     }
 
@@ -59,6 +81,7 @@ class MainViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
+            _tokenVerified.value = false
 
             // Verify token by trying to get accounts
             val result = cloudflareRepository.getAccounts(token)
@@ -69,6 +92,9 @@ class MainViewModel(
                     if (accounts.isNotEmpty()) {
                         preferences.setSelectedAccountId(accounts.first().id)
                     }
+                    _tokenVerified.value = true
+                    // Small delay to show success message before moving to next step
+                    kotlinx.coroutines.delay(1500)
                     _setupStep.value = SetupStep.COMPLETE
                 },
                 onFailure = { e ->
@@ -132,8 +158,12 @@ class MainViewModel(
             val result = cloudflareRepository.getAccounts(token)
 
             result.fold(
-                onSuccess = {
+                onSuccess = { accounts ->
                     _isTokenValid.value = true
+                    preferences.setCloudflareApiToken(token)
+                    if (accounts.isNotEmpty()) {
+                        preferences.setSelectedAccountId(accounts.first().id)
+                    }
                 },
                 onFailure = { e ->
                     _error.value = e.message ?: "Invalid API token"
@@ -152,6 +182,7 @@ class MainViewModel(
             _error.value = null
             _tunnels.value = emptyList()
             _isTokenValid.value = null
+            _tokenVerified.value = false
         }
     }
 

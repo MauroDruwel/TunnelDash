@@ -27,13 +27,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import be.maurodruwel.tunneldash.data.model.TunnelInfo
 import be.maurodruwel.tunneldash.ui.screens.setup.CommandBox
@@ -51,15 +54,21 @@ fun TunnelsScreen(
     tunnels: List<TunnelInfo>,
     isLoading: Boolean,
     error: String?,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues()
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    var commandToCopy by remember { mutableStateOf("") }
+    var selectedCommand by remember { mutableStateOf("") }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier
+            .padding(contentPadding)
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text("Tunnels") },
+            LargeTopAppBar(
+                title = { Text("Your Tunnels") },
+                scrollBehavior = scrollBehavior,
                 actions = {
                     IconButton(onClick = onRefresh, enabled = !isLoading) {
                         if (isLoading) {
@@ -87,8 +96,10 @@ fun TunnelsScreen(
                 tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
                 else -> {
                     Column {
-                        CommandArea(commandToCopy, snackbarHostState)
-                        TunnelsList(tunnels) { commandToCopy = it }
+                        if (selectedCommand.isNotEmpty()) {
+                            CommandArea(selectedCommand, snackbarHostState)
+                        }
+                        TunnelsList(tunnels, snackbarHostState) { selectedCommand = it }
                     }
                 }
             }
@@ -135,7 +146,11 @@ private fun ErrorState(error: String, onRetry: () -> Unit) {
                 tint = MaterialTheme.colorScheme.error
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Failed to load tunnels", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Failed to load tunnels",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = error,
@@ -168,7 +183,11 @@ private fun EmptyState(onRefresh: () -> Unit) {
                 tint = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text("No tunnels found", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "No tunnels found",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Create a tunnel in your Cloudflare dashboard to get started.",
@@ -188,6 +207,7 @@ private fun EmptyState(onRefresh: () -> Unit) {
 @Composable
 private fun TunnelsList(
     tunnels: List<TunnelInfo>,
+    snackbarHostState: SnackbarHostState,
     onTunnelSelected: (String) -> Unit
 ) {
     LazyColumn(
@@ -196,22 +216,78 @@ private fun TunnelsList(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(tunnels, key = { "${it.tunnel.id}_${it.hostname}" }) { tunnel ->
-            TunnelCard(tunnel = tunnel, onTunnelSelected = onTunnelSelected)
+            TunnelCard(
+                tunnel = tunnel,
+                snackbarHostState = snackbarHostState,
+                onTunnelSelected = onTunnelSelected
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TunnelCard(tunnel: TunnelInfo, onTunnelSelected: (String) -> Unit) {
-    val command = "cloudflared tunnel run --url localhost:${tunnel.port ?: 8080} ${tunnel.tunnel.name}"
+private fun TunnelCard(
+    tunnel: TunnelInfo,
+    snackbarHostState: SnackbarHostState,
+    onTunnelSelected: (String) -> Unit
+) {
+    val command = "cloudflared access tcp --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = { onTunnelSelected(command) }
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(tunnel.hostname, style = MaterialTheme.typography.titleMedium)
-            Text(tunnel.tunnel.name ?: "", style = MaterialTheme.typography.bodySmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        tunnel.service,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        tunnel.hostname,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                
+                // Status indicator
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (tunnel.isConnected)
+                            MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Text(
+                        text = if (tunnel.isConnected) "Active" else "Inactive",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (tunnel.isConnected)
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            
+            if (tunnel.port != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Port: ${tunnel.port}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            CommandBox(command = command, snackbarHostState = snackbarHostState)
         }
     }
 }
@@ -224,7 +300,11 @@ private fun CommandArea(command: String, snackbarHostState: SnackbarHostState) {
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Generated Command", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Selected Command",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
         Spacer(modifier = Modifier.height(8.dp))
         CommandBox(command = command, snackbarHostState = snackbarHostState)
     }

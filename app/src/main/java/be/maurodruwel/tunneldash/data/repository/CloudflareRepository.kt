@@ -114,7 +114,7 @@ class CloudflareRepository {
     private suspend fun getTunnels(token: String, accountId: String): Result<List<CloudflareTunnel>> = withContext(Dispatchers.IO) {
         Log.d("CloudflareRepository", "Fetching tunnels for account $accountId...")
         try {
-            val response = api.getTunnels(authHeader(token), accountId)
+            val response = api.getTunnels(authHeader(token), accountId, isDeleted = false)
             if (response.success && response.result != null) {
                 Log.d("CloudflareRepository", "Successfully fetched ${response.result.size} tunnels.")
                 Result.success(response.result)

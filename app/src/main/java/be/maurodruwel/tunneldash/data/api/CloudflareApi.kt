@@ -16,10 +16,13 @@ interface CloudflareApi {
         @Header("Authorization") auth: String
     ): CloudflareResponse<List<CloudflareAccount>>
 
-    @GET("accounts/{account_id}/cfd_tunnel")
+    // Fixed: Use correct Cloudflare Tunnel API endpoint
+    // See: https://developers.cloudflare.com/api/operations/cloudflare-tunnel-list-cloudflare-tunnels
+    @GET("accounts/{account_id}/tunnels")
     suspend fun getTunnels(
         @Header("Authorization") auth: String,
-        @Path("account_id") accountId: String
+        @Path("account_id") accountId: String,
+        @Query("is_deleted") isDeleted: Boolean = false
     ): CloudflareResponse<List<CloudflareTunnel>>
 
     @GET("zones")
