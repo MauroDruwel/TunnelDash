@@ -7,8 +7,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tunnel
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -150,6 +150,6 @@ enum class AppDestinations(
     val label: String,
     val icon: ImageVector,
 ) {
-    TUNNELS("Tunnels", Icons.Default.Tunnel),
+    TUNNELS("Tunnels", Icons.Default.Cloud),
     SETTINGS("Settings", Icons.Default.Settings),
 }

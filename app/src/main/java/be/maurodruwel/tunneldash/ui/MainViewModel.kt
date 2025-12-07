@@ -93,8 +93,8 @@ class MainViewModel(
                         preferences.setSelectedAccountId(accounts.first().id)
                     }
                     _tokenVerified.value = true
-                    // Small delay to show success message before moving to next step
-                    kotlinx.coroutines.delay(1500)
+                    // Brief delay to show success message before moving to next step
+                    kotlinx.coroutines.delay(800)
                     _setupStep.value = SetupStep.COMPLETE
                 },
                 onFailure = { e ->

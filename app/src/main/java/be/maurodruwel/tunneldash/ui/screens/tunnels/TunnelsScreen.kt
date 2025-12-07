@@ -232,7 +232,13 @@ private fun TunnelCard(
     snackbarHostState: SnackbarHostState,
     onTunnelSelected: (String) -> Unit
 ) {
-    val command = "cloudflared access tcp --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
+    // Generate command based on service type - cloudflared access creates a local proxy
+    val serviceType = when (tunnel.service.lowercase()) {
+        "rdp" -> "rdp"
+        "ssh" -> "ssh"
+        else -> "tcp"
+    }
+    val command = "cloudflared access $serviceType --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
 
     Card(
         modifier = Modifier.fillMaxWidth(),
