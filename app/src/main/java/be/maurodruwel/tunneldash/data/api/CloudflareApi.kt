@@ -22,7 +22,7 @@ interface CloudflareApi {
     suspend fun getTunnels(
         @Header("Authorization") auth: String,
         @Path("account_id") accountId: String,
-        @Query("is_deleted") isDeleted: Boolean? = false
+        @Query("is_deleted") isDeleted: Boolean = false
     ): CloudflareResponse<List<CloudflareTunnel>>
 
     @GET("zones")

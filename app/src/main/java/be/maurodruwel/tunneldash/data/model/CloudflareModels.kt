@@ -7,16 +7,16 @@ import com.squareup.moshi.JsonClass
 @JsonClass(generateAdapter = true)
 data class CloudflareResponse<T>(
     @Json(name = "success") val success: Boolean,
-    @Json(name = "errors") val errors: List<CloudflareError>,
-    @Json(name = "messages") val messages: List<CloudflareMessage>,
-    @Json(name = "result") val result: T?,
+    @Json(name = "errors") val errors: List<CloudflareError> = emptyList(),
+    @Json(name = "messages") val messages: List<CloudflareMessage> = emptyList(),
+    @Json(name = "result") val result: T? = null,
     @Json(name = "result_info") val resultInfo: ResultInfo? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class CloudflareError(
-    @Json(name = "code") val code: Int,
-    @Json(name = "message") val message: String
+    @Json(name = "code") val code: Int = 0,
+    @Json(name = "message") val message: String = ""
 )
 
 @JsonClass(generateAdapter = true)
