@@ -1,6 +1,7 @@
 package be.maurodruwel.tunneldash.ui
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -114,8 +115,20 @@ class MainViewModel(
 
     // Tunnel functions
     fun loadTunnels() {
-        val token = apiToken.value ?: return
-        val accountId = selectedAccountId.value ?: return
+        val token = apiToken.value
+        val accountId = selectedAccountId.value
+        
+        Log.d("MainViewModel", "loadTunnels() called - Token: ${if (token != null) "present" else "missing"}, AccountId: ${if (accountId != null) accountId else "missing"}")
+        
+        if (token == null) {
+            _error.value = "API token is not configured. Please set it in Settings."
+            return
+        }
+        
+        if (accountId == null) {
+            _error.value = "Account ID is missing. Please reconfigure your API token in Settings."
+            return
+        }
 
         viewModelScope.launch {
             _isLoading.value = true
