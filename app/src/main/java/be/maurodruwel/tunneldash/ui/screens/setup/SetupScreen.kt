@@ -341,7 +341,7 @@ fun TermuxInstructionsStep(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    "Download Termux from F-Droid (Play Store version is outdated)",
+                    "Download Termux from Play Store or F-Droid",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -350,15 +350,25 @@ fun TermuxInstructionsStep(
 
                 FilledTonalButton(
                     onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/en/packages/com.termux/"))
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.termux"))
                         context.startActivity(intent)
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open F-Droid")
+                    Text("Open Play Store")
                 }
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                Text(
+                    "Tip: F-Droid version also works great!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -586,7 +596,7 @@ private fun ApiTokenStep(
             }
         }
 
-        // Success message
+        // Success message - using green tint
         AnimatedVisibility(
             visible = tokenVerified,
             enter = fadeIn(),
@@ -595,7 +605,7 @@ private fun ApiTokenStep(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = be.maurodruwel.tunneldash.ui.theme.SuccessGreenLight
                 )
             ) {
                 Row(
@@ -605,12 +615,12 @@ private fun ApiTokenStep(
                     Icon(
                         Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = be.maurodruwel.tunneldash.ui.theme.SuccessGreen
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "Token verified successfully!",
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = be.maurodruwel.tunneldash.ui.theme.SuccessGreenDark,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )

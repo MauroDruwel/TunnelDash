@@ -24,3 +24,8 @@ val Pink40 = Color(0xFF7D5260)
 val TunnelConnected = Color(0xFF4CAF50)
 val TunnelActive = Color(0xFFF6821F)
 val TunnelInactive = Color(0xFF9E9E9E)
+
+// Success colors (green tint based on Cloudflare orange style)
+val SuccessGreen = Color(0xFF4CAF50)
+val SuccessGreenLight = Color(0xFFC8E6C9)
+val SuccessGreenDark = Color(0xFF388E3C)

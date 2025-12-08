@@ -1,5 +1,6 @@
 package be.maurodruwel.tunneldash.data.api
 
+import android.util.Log
 import be.maurodruwel.tunneldash.BuildConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -10,11 +11,15 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 
 object ApiClient {
 
+    private const val TAG = "CloudflareAPI"
+
     private val moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()
 
-    private val loggingInterceptor = HttpLoggingInterceptor().apply {
+    private val loggingInterceptor = HttpLoggingInterceptor { message ->
+        Log.d(TAG, message)
+    }.apply {
         level = if (BuildConfig.DEBUG) {
             HttpLoggingInterceptor.Level.BODY
         } else {
@@ -24,6 +29,13 @@ object ApiClient {
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(loggingInterceptor)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            Log.d(TAG, "➡️ Request: ${request.method} ${request.url}")
+            val response = chain.proceed(request)
+            Log.d(TAG, "⬅️ Response: ${response.code} from ${request.url}")
+            response
+        }
         .build()
 
     private val cloudflareRetrofit = Retrofit.Builder()
