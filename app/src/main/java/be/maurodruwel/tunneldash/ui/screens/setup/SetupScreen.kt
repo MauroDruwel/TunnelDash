@@ -73,6 +73,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import be.maurodruwel.tunneldash.ui.theme.SuccessGreen
+import be.maurodruwel.tunneldash.ui.theme.SuccessGreenDark
+import be.maurodruwel.tunneldash.ui.theme.SuccessGreenLight
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -605,7 +608,7 @@ private fun ApiTokenStep(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = be.maurodruwel.tunneldash.ui.theme.SuccessGreenLight
+                    containerColor = SuccessGreenLight
                 )
             ) {
                 Row(
@@ -615,12 +618,12 @@ private fun ApiTokenStep(
                     Icon(
                         Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = be.maurodruwel.tunneldash.ui.theme.SuccessGreen
+                        tint = SuccessGreen
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "Token verified successfully!",
-                        color = be.maurodruwel.tunneldash.ui.theme.SuccessGreenDark,
+                        color = SuccessGreenDark,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
