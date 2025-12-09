@@ -37,31 +37,30 @@ To use TunnelDash, your Cloudflare API token must have the following permissions
 
 ### Metadata Fields
 
-TunnelDash reads configuration from tunnel metadata. Add the following fields to your tunnel metadata:
+TunnelDash reads the port configuration from tunnel metadata. Add the following field to your tunnel metadata:
 
-1. **tunneldashPort** (required): The port number for the service
-2. **tunneldashService** (required): The service type
+- **tunneldashPort** (required): The port number for the local service
 
 Example tunnel metadata:
 ```json
 {
-  "tunneldashPort": 3389,
-  "tunneldashService": "rdp"
+  "tunneldashPort": 3389
 }
 ```
 
-### Supported Service Types
+### Service Type Detection
 
-Configure the `tunneldashService` field with one of these values:
-- `rdp` - Remote Desktop Protocol
-- `ssh` - Secure Shell
-- `tcp` - Generic TCP connection
+The service type (RDP, SSH, TCP, etc.) is automatically detected from your tunnel's ingress rules. For example:
+- `rdp://localhost:3389` → Detected as RDP
+- `ssh://localhost:22` → Detected as SSH
+- `tcp://localhost:8080` → Detected as TCP
 
-The service type should match what you configured in your tunnel's ingress rules (e.g., `rdp://localhost:3389`).
+No additional configuration needed!
 
 ## API Endpoints Used
 
 - `GET /accounts` - Verify token and get account ID
 - `GET /accounts/{account_id}/cfd_tunnel` - List cloudflared tunnels with metadata
+- `GET /accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations` - Get tunnel ingress rules to detect service type
 
 No zones or DNS records are accessed, keeping the required permissions minimal.

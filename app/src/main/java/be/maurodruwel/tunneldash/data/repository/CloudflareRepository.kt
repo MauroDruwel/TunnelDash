@@ -45,13 +45,13 @@ class CloudflareRepository {
             }
             val tunnels = tunnelsResult.getOrNull() ?: emptyList()
 
-            // Convert tunnels to TunnelInfo, extracting port and service from metadata
-            val tunnelInfoList = tunnels.map { tunnel ->
+            // Convert tunnels to TunnelInfo, extracting port from metadata and service from config
+            val tunnelInfoList = tunnels.mapNotNull { tunnel ->
                 // Extract port from tunnel metadata (tunneldashPort field)
                 val port = extractPortFromMetadata(tunnel.metadata)
                 
-                // Extract service type from tunnel metadata (tunneldashService field)
-                val service = extractServiceFromMetadata(tunnel.metadata) ?: "TCP"
+                // Extract service type from tunnel configuration ingress rules
+                val service = extractServiceFromTunnelConfig(token, accountId, tunnel.id)
                 
                 // Generate hostname for the tunnel
                 val hostname = "${tunnel.id}.cfargotunnel.com"
@@ -111,19 +111,34 @@ class CloudflareRepository {
     }
 
     /**
-     * Extracts service type from tunnel metadata.
-     * Looks for "tunneldashService" field in the metadata map.
-     * Returns uppercase service name (e.g., "RDP", "SSH", "TCP")
+     * Extracts service type from tunnel configuration ingress rules.
+     * Parses the service URL from ingress rules (e.g., "rdp://localhost:3389" → "RDP")
+     * Falls back to "TCP" if service type cannot be determined.
      */
-    private fun extractServiceFromMetadata(metadata: Map<String, Any>?): String? {
-        if (metadata == null) return null
-        
-        // Try to get tunneldashService from metadata
-        val serviceValue = metadata["tunneldashService"]
-        
-        return when (serviceValue) {
-            is String -> serviceValue.uppercase()
-            else -> null
+    private suspend fun extractServiceFromTunnelConfig(token: String, accountId: String, tunnelId: String): String {
+        try {
+            val response = api.getTunnelConfiguration(authHeader(token), accountId, tunnelId)
+            
+            if (response.success && response.result?.config?.ingress != null) {
+                // Look through ingress rules for service definitions
+                for (rule in response.result.config.ingress) {
+                    val service = rule.service ?: continue
+                    
+                    // Extract protocol from service URL (e.g., "rdp://..." -> "RDP")
+                    val protocol = service.substringBefore("://", "").uppercase()
+                    
+                    if (protocol.isNotEmpty() && protocol != service.uppercase()) {
+                        Log.d("CloudflareRepository", "Detected service type '$protocol' from ingress rule: $service")
+                        return protocol
+                    }
+                }
+            }
+            
+            Log.d("CloudflareRepository", "No service type found in configuration for tunnel $tunnelId, defaulting to TCP")
+        } catch (e: Exception) {
+            Log.e("CloudflareRepository", "Failed to fetch tunnel configuration for $tunnelId, defaulting to TCP", e)
         }
+        
+        return "TCP"
     }
 }

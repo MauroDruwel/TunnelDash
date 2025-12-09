@@ -753,15 +753,14 @@ private fun CompleteStep(onFinish: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = """• tunneldashPort: Port number (e.g., 3389)
-• tunneldashService: Service type (rdp, ssh, tcp)""",
+                    text = """• tunneldashPort: Port number (e.g., 3389)""",
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "The service type matches your tunnel configuration (e.g., rdp://localhost:3389)",
+                    text = "Service type is auto-detected from your tunnel's ingress rules (e.g., rdp://localhost:3389 → RDP)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic

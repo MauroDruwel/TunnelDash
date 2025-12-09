@@ -38,8 +38,8 @@ data class ResultInfo(
 //
 // TunnelDash Configuration in Metadata:
 // - "tunneldashPort": Port number (e.g., 3389 for RDP)
-// - "tunneldashService": Service type (e.g., "rdp", "ssh", "tcp")
-// Example metadata: { "tunneldashPort": 3389, "tunneldashService": "rdp" }
+// Service type is auto-detected from tunnel configuration ingress rules (e.g., rdp://localhost:3389)
+// Example metadata: { "tunneldashPort": 3389 }
 @JsonClass(generateAdapter = true)
 data class CloudflareTunnel(
     @Json(name = "id") val id: String,
@@ -55,6 +55,24 @@ data class CloudflareTunnel(
     @Json(name = "metadata") val metadata: Map<String, Any>? = null, // Store "tunneldashPort" here
     @Json(name = "remote_config") val remoteConfig: Boolean? = null,
     @Json(name = "tun_type") val tunType: String? = null // "cfd_tunnel"
+)
+
+// Tunnel Configuration - from /accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations
+@JsonClass(generateAdapter = true)
+data class TunnelConfiguration(
+    @Json(name = "config") val config: TunnelConfig? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class TunnelConfig(
+    @Json(name = "ingress") val ingress: List<IngressRule>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class IngressRule(
+    @Json(name = "hostname") val hostname: String? = null,
+    @Json(name = "service") val service: String? = null,  // e.g., "rdp://localhost:3389", "ssh://localhost:22"
+    @Json(name = "path") val path: String? = null
 )
 
 @JsonClass(generateAdapter = true)
