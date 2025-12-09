@@ -45,13 +45,13 @@ class CloudflareRepository {
             }
             val tunnels = tunnelsResult.getOrNull() ?: emptyList()
 
-            // Convert tunnels to TunnelInfo, extracting port from metadata
+            // Convert tunnels to TunnelInfo, extracting port and service from metadata
             val tunnelInfoList = tunnels.map { tunnel ->
                 // Extract port from tunnel metadata (tunneldashPort field)
                 val port = extractPortFromMetadata(tunnel.metadata)
                 
-                // Extract service name from tunnel name or first subdomain
-                val service = extractServiceFromTunnelName(tunnel.name)
+                // Extract service type from tunnel metadata (tunneldashService field)
+                val service = extractServiceFromMetadata(tunnel.metadata) ?: "TCP"
                 
                 // Generate hostname for the tunnel
                 val hostname = "${tunnel.id}.cfargotunnel.com"
@@ -111,13 +111,19 @@ class CloudflareRepository {
     }
 
     /**
-     * Extracts service name from tunnel name.
-     * Examples: "rdp-tunnel" -> "RDP", "blog" -> "BLOG"
+     * Extracts service type from tunnel metadata.
+     * Looks for "tunneldashService" field in the metadata map.
+     * Returns uppercase service name (e.g., "RDP", "SSH", "TCP")
      */
-    private fun extractServiceFromTunnelName(name: String): String {
-        // Try to extract service prefix before dash
-        val parts = name.split("-", "_")
-        val serviceName = if (parts.isNotEmpty()) parts[0] else name
-        return serviceName.uppercase()
+    private fun extractServiceFromMetadata(metadata: Map<String, Any>?): String? {
+        if (metadata == null) return null
+        
+        // Try to get tunneldashService from metadata
+        val serviceValue = metadata["tunneldashService"]
+        
+        return when (serviceValue) {
+            is String -> serviceValue.uppercase()
+            else -> null
+        }
     }
 }

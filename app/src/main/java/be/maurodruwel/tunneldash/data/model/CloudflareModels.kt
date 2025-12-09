@@ -36,8 +36,10 @@ data class ResultInfo(
 // Cloudflared Tunnel Models - based on /accounts/{account_id}/cfd_tunnel API
 // See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
 //
-// Port Configuration: Store port number in tunnel metadata field "tunneldashPort"
-// Example metadata: { "tunneldashPort": 3389 } for RDP tunnel
+// TunnelDash Configuration in Metadata:
+// - "tunneldashPort": Port number (e.g., 3389 for RDP)
+// - "tunneldashService": Service type (e.g., "rdp", "ssh", "tcp")
+// Example metadata: { "tunneldashPort": 3389, "tunneldashService": "rdp" }
 @JsonClass(generateAdapter = true)
 data class CloudflareTunnel(
     @Json(name = "id") val id: String,

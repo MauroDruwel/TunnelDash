@@ -35,26 +35,29 @@ To use TunnelDash, your Cloudflare API token must have the following permissions
 
 ## Tunnel Configuration
 
-### Port Numbers
+### Metadata Fields
 
-TunnelDash reads port numbers from tunnel metadata. To configure a port for a tunnel:
+TunnelDash reads configuration from tunnel metadata. Add the following fields to your tunnel metadata:
 
-1. Add metadata to your tunnel configuration with the key `tunneldashPort`
-2. Example tunnel metadata:
-   ```json
-   {
-     "tunneldashPort": 3389
-   }
-   ```
+1. **tunneldashPort** (required): The port number for the service
+2. **tunneldashService** (required): The service type
 
-### Supported Services
+Example tunnel metadata:
+```json
+{
+  "tunneldashPort": 3389,
+  "tunneldashService": "rdp"
+}
+```
 
-TunnelDash automatically detects the service type from your tunnel name:
-- `rdp-tunnel` → RDP service
-- `ssh-server` → SSH service
-- `web-app` → WEB service
+### Supported Service Types
 
-The service name is extracted from the part before the first dash or underscore.
+Configure the `tunneldashService` field with one of these values:
+- `rdp` - Remote Desktop Protocol
+- `ssh` - Secure Shell
+- `tcp` - Generic TCP connection
+
+The service type should match what you configured in your tunnel's ingress rules (e.g., `rdp://localhost:3389`).
 
 ## API Endpoints Used
 
