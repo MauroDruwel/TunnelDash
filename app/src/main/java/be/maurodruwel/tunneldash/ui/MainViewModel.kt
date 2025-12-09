@@ -115,22 +115,23 @@ class MainViewModel(
 
     // Tunnel functions
     fun loadTunnels() {
-        val token = apiToken.value
-        val accountId = selectedAccountId.value
-        
-        Log.d("MainViewModel", "loadTunnels() called - Token: ${if (token != null) "present" else "missing"}, AccountId: ${if (accountId != null) accountId else "missing"}")
-        
-        if (token == null) {
-            _error.value = "API token is not configured. Please set it in Settings."
-            return
-        }
-        
-        if (accountId == null) {
-            _error.value = "Account ID is missing. Please reconfigure your API token in Settings."
-            return
-        }
-
         viewModelScope.launch {
+            // Read directly from DataStore to ensure we have the latest value
+            val token = preferences.cloudflareApiToken.first()
+            val accountId = preferences.selectedAccountId.first()
+            
+            Log.d("MainViewModel", "loadTunnels() called - Token: ${if (token != null) "present" else "missing"}, AccountId: ${if (accountId != null) accountId else "missing"}")
+            
+            if (token == null) {
+                _error.value = "API token is not configured. Please set it in Settings."
+                return@launch
+            }
+            
+            if (accountId == null) {
+                _error.value = "Account ID is missing. Please reconfigure your API token in Settings."
+                return@launch
+            }
+
             _isLoading.value = true
             _error.value = null
 
