@@ -64,6 +64,7 @@ fun TunnelsScreen(
     tunnels: List<TunnelInfo>,
     isLoading: Boolean,
     error: String?,
+    lastRefreshTime: Long?,
     onRefresh: () -> Unit,
     contentPadding: PaddingValues = PaddingValues()
 ) {
@@ -116,7 +117,7 @@ fun TunnelsScreen(
                 isLoading && tunnels.isEmpty() -> LoadingState()
                 error != null && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
                 tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
-                else -> TunnelsList(tunnels, snackbarHostState, enabledProtocols)
+                else -> TunnelsList(tunnels, lastRefreshTime, snackbarHostState, enabledProtocols)
             }
 
             AnimatedVisibility(
@@ -222,6 +223,7 @@ private fun EmptyState(onRefresh: () -> Unit) {
 @Composable
 private fun TunnelsList(
     tunnels: List<TunnelInfo>,
+    lastRefreshTime: Long?,
     snackbarHostState: SnackbarHostState,
     enabledProtocols: MutableMap<String, Boolean>
 ) {
@@ -231,12 +233,68 @@ private fun TunnelsList(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(tunnels, key = { it.tunnel.id }) { tunnel ->
-            TunnelCard(
-                tunnel = tunnel,
-                snackbarHostState = snackbarHostState,
-                enabledProtocols = enabledProtocols
-            )
+            androidx.compose.animation.AnimatedVisibility(
+                visible = true,
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.95f),
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut()
+            ) {
+                TunnelCard(
+                    tunnel = tunnel,
+                    snackbarHostState = snackbarHostState,
+                    enabledProtocols = enabledProtocols
+                )
+            }
         }
+        
+        // Last refresh timestamp at bottom
+        if (lastRefreshTime != null) {
+            item {
+                LastRefreshIndicator(lastRefreshTime)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastRefreshIndicator(lastRefreshTime: Long) {
+    val currentTime = remember { mutableStateOf(System.currentTimeMillis()) }
+    
+    // Update current time every minute
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60000) // Update every minute
+            currentTime.value = System.currentTimeMillis()
+        }
+    }
+    
+    val timeAgo = getTimeAgo(lastRefreshTime, currentTime.value)
+    
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Last refreshed: $timeAgo",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun getTimeAgo(timestamp: Long, currentTime: Long): String {
+    val diff = currentTime - timestamp
+    val seconds = diff / 1000
+    val minutes = seconds / 60
+    val hours = minutes / 60
+    val days = hours / 24
+    
+    return when {
+        days > 0 -> "$days day${if (days > 1) "s" else ""} ago"
+        hours > 0 -> "$hours hour${if (hours > 1) "s" else ""} ago"
+        minutes > 0 -> "$minutes minute${if (minutes > 1) "s" else ""} ago"
+        else -> "Just now"
     }
 }
 
@@ -363,20 +421,28 @@ private fun TunnelCard(
                     // This ensures each specific ingress rule can be toggled independently
                     val protocolKey = "${tunnel.tunnel.id}_${protocol.hostname}_${protocol.serviceUrl}"
                     
-                    ProtocolRow(
-                        tunnel = tunnel,
-                        protocol = protocol,
-                        enabled = enabledProtocols.getOrDefault(protocolKey, false),
-                        onToggle = { enabled ->
-                            enabledProtocols[protocolKey] = enabled
-                        },
-                        onCopy = { command ->
-                            copyToClipboard(context, command)
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Copied ${protocol.name} command!")
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn() + 
+                                androidx.compose.animation.expandVertically(),
+                        exit = androidx.compose.animation.fadeOut() + 
+                               androidx.compose.animation.shrinkVertically()
+                    ) {
+                        ProtocolRow(
+                            tunnel = tunnel,
+                            protocol = protocol,
+                            enabled = enabledProtocols.getOrDefault(protocolKey, false),
+                            onToggle = { enabled ->
+                                enabledProtocols[protocolKey] = enabled
+                            },
+                            onCopy = { command ->
+                                copyToClipboard(context, command)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Copied ${protocol.name} command!")
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             } else {
@@ -449,10 +515,27 @@ private fun ProtocolRow(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = onToggle
+                
+                val scale = androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (enabled) 1.05f else 1f,
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                        stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+                    ),
+                    label = "switch_scale"
                 )
+                
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.androidx.compose.ui.graphics.graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    }
+                ) {
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = onToggle
+                    )
+                }
             }
         }
     }

@@ -9,6 +9,9 @@ import be.maurodruwel.tunneldash.data.model.TunnelInfo
 import be.maurodruwel.tunneldash.data.preferences.AppPreferences
 import be.maurodruwel.tunneldash.data.repository.CloudflareRepository
 import be.maurodruwel.tunneldash.ui.screens.setup.SetupStep
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,8 +48,18 @@ class MainViewModel(
     private val _tunnels = MutableStateFlow<List<TunnelInfo>>(emptyList())
     val tunnels: StateFlow<List<TunnelInfo>> = _tunnels.asStateFlow()
 
+    private val _lastRefreshTime = MutableStateFlow<Long?>(null)
+    val lastRefreshTime: StateFlow<Long?> = _lastRefreshTime.asStateFlow()
+
     private val _isTokenValid = MutableStateFlow<Boolean?>(null)
     val isTokenValid: StateFlow<Boolean?> = _isTokenValid.asStateFlow()
+
+    private val moshi = Moshi.Builder()
+        .add(KotlinJsonAdapterFactory())
+        .build()
+    
+    private val tunnelListType = Types.newParameterizedType(List::class.java, TunnelInfo::class.java)
+    private val tunnelListAdapter = moshi.adapter<List<TunnelInfo>>(tunnelListType)
 
     // Preferences flows
     val apiToken = preferences.cloudflareApiToken.stateIn(
@@ -65,8 +78,48 @@ class MainViewModel(
         // Initialize the app state
         viewModelScope.launch {
             // Wait for preferences to load
-            preferences.firstSetupComplete.first()
+            val setupComplete = preferences.firstSetupComplete.first()
             _isInitialized.value = true
+            
+            // If setup is complete, load cached tunnels and auto-refresh
+            if (setupComplete) {
+                loadCachedTunnels()
+                loadTunnels() // Auto-refresh in background
+            }
+        }
+    }
+
+    private suspend fun loadCachedTunnels() {
+        try {
+            val cachedJson = preferences.cachedTunnelsJson.first()
+            val lastRefresh = preferences.lastRefreshTimestamp.first()
+            
+            if (cachedJson != null) {
+                val cachedTunnels = tunnelListAdapter.fromJson(cachedJson)
+                if (cachedTunnels != null) {
+                    _tunnels.value = cachedTunnels
+                    Log.d("MainViewModel", "Loaded ${cachedTunnels.size} cached tunnels")
+                }
+            }
+            
+            if (lastRefresh != null) {
+                _lastRefreshTime.value = lastRefresh
+            }
+        } catch (e: Exception) {
+            Log.e("MainViewModel", "Error loading cached tunnels", e)
+        }
+    }
+
+    private suspend fun saveTunnelsToCache(tunnels: List<TunnelInfo>) {
+        try {
+            val json = tunnelListAdapter.toJson(tunnels)
+            preferences.setCachedTunnelsJson(json)
+            val now = System.currentTimeMillis()
+            preferences.setLastRefreshTimestamp(now)
+            _lastRefreshTime.value = now
+            Log.d("MainViewModel", "Cached ${tunnels.size} tunnels")
+        } catch (e: Exception) {
+            Log.e("MainViewModel", "Error caching tunnels", e)
         }
     }
 
@@ -140,6 +193,8 @@ class MainViewModel(
             result.fold(
                 onSuccess = { tunnelList ->
                     _tunnels.value = tunnelList
+                    // Cache the tunnels for next app open
+                    saveTunnelsToCache(tunnelList)
                 },
                 onFailure = { e ->
                     _error.value = e.message ?: "Failed to load tunnels"

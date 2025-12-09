@@ -92,13 +92,10 @@ private fun MainAppContent(viewModel: MainViewModel) {
     val tunnels by viewModel.tunnels.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
+    val lastRefreshTime by viewModel.lastRefreshTime.collectAsState()
     val apiToken by viewModel.apiToken.collectAsState()
     val accountId by viewModel.selectedAccountId.collectAsState()
     val isTokenValid by viewModel.isTokenValid.collectAsState()
-
-    LaunchedEffect(Unit) {
-        viewModel.loadTunnels()
-    }
 
     Scaffold(
         bottomBar = {
@@ -125,6 +122,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
                     tunnels = tunnels,
                     isLoading = isLoading,
                     error = error,
+                    lastRefreshTime = lastRefreshTime,
                     onRefresh = viewModel::loadTunnels,
                     contentPadding = paddingValues
                 )
