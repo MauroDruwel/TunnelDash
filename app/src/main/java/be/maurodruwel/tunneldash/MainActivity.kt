@@ -13,6 +13,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -96,20 +100,38 @@ private fun MainAppContent(viewModel: MainViewModel) {
     val apiToken by viewModel.apiToken.collectAsState()
     val accountId by viewModel.selectedAccountId.collectAsState()
     val isTokenValid by viewModel.isTokenValid.collectAsState()
+    val hideHttpProtocols by viewModel.hideHttpProtocols.collectAsState()
+    val hideIpInfo by viewModel.hideIpInfo.collectAsState()
+    val hideOfflineTunnels by viewModel.hideOfflineTunnels.collectAsState()
+    val latestCloudflaredVersion by viewModel.latestCloudflaredVersion.collectAsState()
 
     Scaffold(
         bottomBar = {
             NavigationBar {
                 AppDestinations.entries.forEach { destination ->
+                    val isSelected = destination == currentDestination
+                    val scale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.15f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.6f,
+                            stiffness = 300f
+                        ),
+                        label = "icon_scale"
+                    )
+                    
                     NavigationBarItem(
                         icon = {
                             Icon(
                                 destination.icon,
-                                contentDescription = destination.label
+                                contentDescription = destination.label,
+                                modifier = Modifier.graphicsLayer(
+                                    scaleX = scale,
+                                    scaleY = scale
+                                )
                             )
                         },
                         label = { Text(destination.label) },
-                        selected = destination == currentDestination,
+                        selected = isSelected,
                         onClick = { currentDestination = destination }
                     )
                 }
@@ -123,6 +145,11 @@ private fun MainAppContent(viewModel: MainViewModel) {
                     isLoading = isLoading,
                     error = error,
                     lastRefreshTime = lastRefreshTime,
+                    hideHttpProtocols = hideHttpProtocols,
+                    hideIpInfo = hideIpInfo,
+                    hideOfflineTunnels = hideOfflineTunnels,
+                    latestCloudflaredVersion = latestCloudflaredVersion,
+                    isVersionOutdated = viewModel::isVersionOutdated,
                     onRefresh = viewModel::loadTunnels,
                     contentPadding = paddingValues
                 )
@@ -134,10 +161,16 @@ private fun MainAppContent(viewModel: MainViewModel) {
                     isTokenValid = isTokenValid,
                     isLoading = isLoading,
                     error = error,
+                    hideHttpProtocols = hideHttpProtocols,
+                    hideIpInfo = hideIpInfo,
+                    hideOfflineTunnels = hideOfflineTunnels,
                     onApiTokenChange = viewModel::updateApiToken,
                     onApiTokenInputChanged = viewModel::onApiTokenInputChanged,
                     onVerifyApiToken = viewModel::verifyApiToken,
                     onClearData = viewModel::clearAllData,
+                    onHideHttpProtocolsChange = viewModel::setHideHttpProtocols,
+                    onHideIpInfoChange = viewModel::setHideIpInfo,
+                    onHideOfflineTunnelsChange = viewModel::setHideOfflineTunnels,
                     clearError = viewModel::clearError,
                     contentPadding = paddingValues
                 )

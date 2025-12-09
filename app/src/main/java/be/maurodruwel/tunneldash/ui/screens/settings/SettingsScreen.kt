@@ -60,10 +60,16 @@ fun SettingsScreen(
     isTokenValid: Boolean?,
     isLoading: Boolean,
     error: String?,
+    hideHttpProtocols: Boolean,
+    hideIpInfo: Boolean,
+    hideOfflineTunnels: Boolean,
     onApiTokenChange: (String) -> Unit,
     onApiTokenInputChanged: () -> Unit,
     onVerifyApiToken: (String) -> Unit,
     onClearData: () -> Unit,
+    onHideHttpProtocolsChange: (Boolean) -> Unit,
+    onHideIpInfoChange: (Boolean) -> Unit,
+    onHideOfflineTunnelsChange: (Boolean) -> Unit,
     clearError: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(),
     modifier: Modifier = Modifier
@@ -95,6 +101,17 @@ fun SettingsScreen(
                 onApiTokenInputChanged = onApiTokenInputChanged,
                 onVerifyApiToken = onVerifyApiToken,
                 clearError = clearError
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            DisplayOptionsSection(
+                hideHttpProtocols = hideHttpProtocols,
+                hideIpInfo = hideIpInfo,
+                hideOfflineTunnels = hideOfflineTunnels,
+                onHideHttpProtocolsChange = onHideHttpProtocolsChange,
+                onHideIpInfoChange = onHideIpInfoChange,
+                onHideOfflineTunnelsChange = onHideOfflineTunnelsChange
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -302,6 +319,96 @@ private fun DangerZone(onClearData: () -> Unit) {
                 Text("Clear Data")
             }
         }
+    }
+}
+
+@Composable
+private fun DisplayOptionsSection(
+    hideHttpProtocols: Boolean,
+    hideIpInfo: Boolean,
+    hideOfflineTunnels: Boolean,
+    onHideHttpProtocolsChange: (Boolean) -> Unit,
+    onHideIpInfoChange: (Boolean) -> Unit,
+    onHideOfflineTunnelsChange: (Boolean) -> Unit
+) {
+    Column {
+        Text(
+            text = "Display Options",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Customize what information is shown",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                SettingToggleRow(
+                    title = "Hide HTTP/HTTPS protocols",
+                    description = "Filter out HTTP and HTTPS protocols from tunnel cards",
+                    checked = hideHttpProtocols,
+                    onCheckedChange = onHideHttpProtocolsChange
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                SettingToggleRow(
+                    title = "Hide IP address info",
+                    description = "Hide connection details (colo_name, origin_ip)",
+                    checked = hideIpInfo,
+                    onCheckedChange = onHideIpInfoChange
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                SettingToggleRow(
+                    title = "Hide offline tunnels",
+                    description = "Only show connected and active tunnels",
+                    checked = hideOfflineTunnels,
+                    onCheckedChange = onHideOfflineTunnelsChange
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }
 

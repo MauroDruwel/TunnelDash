@@ -66,6 +66,11 @@ fun TunnelsScreen(
     isLoading: Boolean,
     error: String?,
     lastRefreshTime: Long?,
+    hideHttpProtocols: Boolean,
+    hideIpInfo: Boolean,
+    hideOfflineTunnels: Boolean,
+    latestCloudflaredVersion: String?,
+    isVersionOutdated: (String?, String?) -> Boolean,
     onRefresh: () -> Unit,
     contentPadding: PaddingValues = PaddingValues()
 ) {
@@ -118,7 +123,10 @@ fun TunnelsScreen(
                 isLoading && tunnels.isEmpty() -> LoadingState()
                 error != null && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
                 tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
-                else -> TunnelsList(tunnels, lastRefreshTime, snackbarHostState, enabledProtocols)
+                else -> TunnelsList(
+                    tunnels, lastRefreshTime, hideHttpProtocols, hideIpInfo, hideOfflineTunnels,
+                    latestCloudflaredVersion, isVersionOutdated, snackbarHostState, enabledProtocols
+                )
             }
 
             AnimatedVisibility(
@@ -225,15 +233,29 @@ private fun EmptyState(onRefresh: () -> Unit) {
 private fun TunnelsList(
     tunnels: List<TunnelInfo>,
     lastRefreshTime: Long?,
+    hideHttpProtocols: Boolean,
+    hideIpInfo: Boolean,
+    hideOfflineTunnels: Boolean,
+    latestCloudflaredVersion: String?,
+    isVersionOutdated: (String?, String?) -> Boolean,
     snackbarHostState: SnackbarHostState,
     enabledProtocols: MutableMap<String, Boolean>
 ) {
+    // Filter tunnels based on settings
+    val filteredTunnels = remember(tunnels, hideOfflineTunnels) {
+        if (hideOfflineTunnels) {
+            tunnels.filter { it.isConnected }
+        } else {
+            tunnels
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(tunnels, key = { it.tunnel.id }) { tunnel ->
+        items(filteredTunnels, key = { it.tunnel.id }) { tunnel ->
             androidx.compose.animation.AnimatedVisibility(
                 visible = true,
                 enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.95f),
@@ -241,6 +263,10 @@ private fun TunnelsList(
             ) {
                 TunnelCard(
                     tunnel = tunnel,
+                    hideHttpProtocols = hideHttpProtocols,
+                    hideIpInfo = hideIpInfo,
+                    latestCloudflaredVersion = latestCloudflaredVersion,
+                    isVersionOutdated = isVersionOutdated,
                     snackbarHostState = snackbarHostState,
                     enabledProtocols = enabledProtocols
                 )
@@ -303,6 +329,10 @@ private fun getTimeAgo(timestamp: Long, currentTime: Long): String {
 @Composable
 private fun TunnelCard(
     tunnel: TunnelInfo,
+    hideHttpProtocols: Boolean,
+    hideIpInfo: Boolean,
+    latestCloudflaredVersion: String?,
+    isVersionOutdated: (String?, String?) -> Boolean,
     snackbarHostState: SnackbarHostState,
     enabledProtocols: MutableMap<String, Boolean>
 ) {
@@ -325,30 +355,51 @@ private fun TunnelCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        tunnel.tunnel.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    
-                    // Show connection info (colo_name - origin_ip) instead of hostname
-                    if (tunnel.connectionInfo != null) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            tunnel.connectionInfo,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            tunnel.tunnel.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
                         )
-                    }
-                    
-                    // Show cloudflared version if available
-                    if (tunnel.cloudflaredVersion != null) {
-                        Text(
-                            "Cloudflared: ${tunnel.cloudflaredVersion}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        
+                        // Show connection info (colo_name - origin_ip) if not hidden
+                        if (!hideIpInfo && tunnel.connectionInfo != null) {
+                            Text(
+                                tunnel.connectionInfo,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        
+                        // Show cloudflared version if available
+                        if (tunnel.cloudflaredVersion != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "Cloudflared: ${tunnel.cloudflaredVersion}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                // Show warning icon if version is outdated
+                                val firstVersion = tunnel.cloudflaredVersion.split(",").firstOrNull()?.trim()
+                                if (isVersionOutdated(firstVersion, latestCloudflaredVersion)) {
+                                    Icon(
+                                        Icons.Default.Error,
+                                        contentDescription = "Outdated version",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 
@@ -423,7 +474,17 @@ private fun TunnelCard(
                     if (serviceType == "http" || serviceType == "https") 1 else 0
                 }
                 
-                sortedProtocols.forEachIndexed { index, protocol ->
+                // Filter out HTTP/HTTPS if setting is enabled
+                val filteredProtocols = if (hideHttpProtocols) {
+                    sortedProtocols.filter { protocol ->
+                        val serviceType = protocol.serviceUrl.substringBefore("://").lowercase()
+                        serviceType != "http" && serviceType != "https"
+                    }
+                } else {
+                    sortedProtocols
+                }
+                
+                filteredProtocols.forEachIndexed { index, protocol ->
                     // Create unique key based on tunnel ID, protocol hostname, and service URL
                     // This ensures each specific ingress rule can be toggled independently
                     val protocolKey = "${tunnel.tunnel.id}_${protocol.hostname}_${protocol.serviceUrl}"
