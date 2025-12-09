@@ -6,6 +6,9 @@ import be.maurodruwel.tunneldash.data.model.CloudflareAccount
 import be.maurodruwel.tunneldash.data.model.CloudflareTunnel
 import be.maurodruwel.tunneldash.data.model.TunnelInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 class CloudflareRepository {
@@ -46,9 +49,9 @@ class CloudflareRepository {
             val tunnels = tunnelsResult.getOrNull() ?: emptyList()
 
             // Fetch all tunnel configurations in parallel
-            val tunnelInfoList = kotlinx.coroutines.async {
+            val tunnelInfoList = coroutineScope {
                 tunnels.map { tunnel ->
-                    kotlinx.coroutines.async {
+                    async {
                         // Extract port from tunnel metadata (tunneldashPort field)
                         val port = extractPortFromMetadata(tunnel.metadata)
                         
@@ -68,8 +71,8 @@ class CloudflareRepository {
                                 (tunnel.connections?.isNotEmpty() == true)
                         )
                     }
-                }.map { it.await() }
-            }.await()
+                }.awaitAll()
+            }
 
             Log.d("CloudflareRepository", "Successfully discovered ${tunnelInfoList.size} tunnel endpoints.")
             Result.success(tunnelInfoList)
