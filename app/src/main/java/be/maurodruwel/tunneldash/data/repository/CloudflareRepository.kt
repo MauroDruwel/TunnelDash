@@ -61,13 +61,16 @@ class CloudflareRepository {
                         // Generate hostname for the tunnel
                         val hostname = "${tunnel.id}.cfargotunnel.com"
                         
-                        // Extract connection info from first connection
-                        val firstConnection = tunnel.connections?.firstOrNull()
-                        val connectionInfo = if (firstConnection?.coloName != null && firstConnection.originIp != null) {
-                            "${firstConnection.coloName} - ${firstConnection.originIp}"
+                        // Extract connection info from all connections (comma-separated)
+                        val connections = tunnel.connections ?: emptyList()
+                        val coloNames = connections.mapNotNull { it.coloName }.distinct().joinToString(", ")
+                        val originIps = connections.mapNotNull { it.originIp }.distinct().joinToString(", ")
+                        val connectionInfo = if (coloNames.isNotEmpty() && originIps.isNotEmpty()) {
+                            "$coloNames - $originIps"
                         } else null
                         
-                        val cloudflaredVersion = firstConnection?.clientVersion
+                        val cloudflaredVersions = connections.mapNotNull { it.clientVersion }.distinct()
+                        val cloudflaredVersion = cloudflaredVersions.joinToString(", ").ifEmpty { null }
 
                         TunnelInfo(
                             tunnel = tunnel,
@@ -84,8 +87,11 @@ class CloudflareRepository {
                 }.awaitAll()
             }
 
-            Log.d("CloudflareRepository", "Successfully discovered ${tunnelInfoList.size} tunnel endpoints.")
-            Result.success(tunnelInfoList)
+            // Sort tunnels: online first, then offline
+            val sortedTunnelInfoList = tunnelInfoList.sortedByDescending { it.isConnected }
+            
+            Log.d("CloudflareRepository", "Successfully discovered ${sortedTunnelInfoList.size} tunnel endpoints.")
+            Result.success(sortedTunnelInfoList)
         } catch (e: Exception) {
             Log.e("CloudflareRepository", "Exception while discovering tunnel endpoints", e)
             Result.failure(e)

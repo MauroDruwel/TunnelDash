@@ -251,7 +251,13 @@ private fun TunnelCard(
     val context = LocalContext.current
 
     Card(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (tunnel.isConnected)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+            else
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)
+        )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Tunnel header with name and status
