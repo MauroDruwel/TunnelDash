@@ -44,6 +44,13 @@ object ApiClient {
         .addConverterFactory(MoshiConverterFactory.create(moshi))
         .build()
 
+    private val githubRetrofit = Retrofit.Builder()
+        .baseUrl("https://api.github.com/")
+        .client(okHttpClient)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+
     val cloudflareApi: CloudflareApi = cloudflareRetrofit.create(CloudflareApi::class.java)
+    val githubApi: GitHubApi = githubRetrofit.create(GitHubApi::class.java)
 
 }

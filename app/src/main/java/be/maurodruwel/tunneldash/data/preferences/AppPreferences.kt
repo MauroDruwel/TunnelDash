@@ -21,6 +21,10 @@ class AppPreferences(private val context: Context) {
         private val SELECTED_ACCOUNT_ID = stringPreferencesKey("selected_account_id")
         private val CACHED_TUNNELS_JSON = stringPreferencesKey("cached_tunnels_json")
         private val LAST_REFRESH_TIMESTAMP = longPreferencesKey("last_refresh_timestamp")
+        private val HIDE_HTTP_PROTOCOLS = booleanPreferencesKey("hide_http_protocols")
+        private val HIDE_IP_INFO = booleanPreferencesKey("hide_ip_info")
+        private val HIDE_OFFLINE_TUNNELS = booleanPreferencesKey("hide_offline_tunnels")
+        private val LATEST_CLOUDFLARED_VERSION = stringPreferencesKey("latest_cloudflared_version")
     }
 
     val cloudflareApiToken: Flow<String?> = context.dataStore.data.map { preferences ->
@@ -41,6 +45,22 @@ class AppPreferences(private val context: Context) {
 
     val lastRefreshTimestamp: Flow<Long?> = context.dataStore.data.map { preferences ->
         preferences[LAST_REFRESH_TIMESTAMP]
+    }
+
+    val hideHttpProtocols: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[HIDE_HTTP_PROTOCOLS] ?: false
+    }
+
+    val hideIpInfo: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[HIDE_IP_INFO] ?: false
+    }
+
+    val hideOfflineTunnels: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[HIDE_OFFLINE_TUNNELS] ?: false
+    }
+
+    val latestCloudflaredVersion: Flow<String?> = context.dataStore.data.map { preferences ->
+        preferences[LATEST_CLOUDFLARED_VERSION]
     }
 
     suspend fun setCloudflareApiToken(token: String) {
@@ -70,6 +90,30 @@ class AppPreferences(private val context: Context) {
     suspend fun setLastRefreshTimestamp(timestamp: Long) {
         context.dataStore.edit { preferences ->
             preferences[LAST_REFRESH_TIMESTAMP] = timestamp
+        }
+    }
+
+    suspend fun setHideHttpProtocols(hide: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[HIDE_HTTP_PROTOCOLS] = hide
+        }
+    }
+
+    suspend fun setHideIpInfo(hide: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[HIDE_IP_INFO] = hide
+        }
+    }
+
+    suspend fun setHideOfflineTunnels(hide: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[HIDE_OFFLINE_TUNNELS] = hide
+        }
+    }
+
+    suspend fun setLatestCloudflaredVersion(version: String) {
+        context.dataStore.edit { preferences ->
+            preferences[LATEST_CLOUDFLARED_VERSION] = version
         }
     }
 

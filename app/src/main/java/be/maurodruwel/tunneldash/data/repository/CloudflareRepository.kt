@@ -14,8 +14,41 @@ import kotlinx.coroutines.withContext
 class CloudflareRepository {
 
     private val api = ApiClient.cloudflareApi
+    private val githubApi = ApiClient.githubApi
 
     private fun authHeader(token: String) = "Bearer $token"
+
+    suspend fun getLatestCloudflaredVersion(): Result<String> = withContext(Dispatchers.IO) {
+        Log.d("CloudflareRepository", "Fetching latest cloudflared version from GitHub...")
+        try {
+            val release = githubApi.getLatestRelease("cloudflare", "cloudflared")
+            val version = release.tagName.removePrefix("v")  // Remove "v" prefix from tag
+            Log.d("CloudflareRepository", "Latest cloudflared version: $version")
+            Result.success(version)
+        } catch (e: Exception) {
+            Log.e("CloudflareRepository", "Failed to fetch latest cloudflared version", e)
+            Result.failure(e)
+        }
+    }
+
+    fun isVersionOutdated(currentVersion: String?, latestVersion: String?): Boolean {
+        if (currentVersion == null || latestVersion == null) return false
+        return compareVersions(currentVersion, latestVersion) < 0
+    }
+
+    private fun compareVersions(v1: String, v2: String): Int {
+        val v1Parts = v1.replace("v", "").split(".").mapNotNull { it.toIntOrNull() }
+        val v2Parts = v2.replace("v", "").split(".").mapNotNull { it.toIntOrNull() }
+        
+        val maxLength = maxOf(v1Parts.size, v2Parts.size)
+        for (i in 0 until maxLength) {
+            val part1 = v1Parts.getOrNull(i) ?: 0
+            val part2 = v2Parts.getOrNull(i) ?: 0
+            if (part1 < part2) return -1
+            if (part1 > part2) return 1
+        }
+        return 0
+    }
 
     suspend fun getAccounts(token: String): Result<List<CloudflareAccount>> = withContext(Dispatchers.IO) {
         Log.d("CloudflareRepository", "Fetching accounts...")

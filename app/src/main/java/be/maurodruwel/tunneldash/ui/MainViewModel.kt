@@ -74,6 +74,22 @@ class MainViewModel(
         viewModelScope, SharingStarted.Lazily, null
     )
 
+    val hideHttpProtocols = preferences.hideHttpProtocols.stateIn(
+        viewModelScope, SharingStarted.Lazily, false
+    )
+
+    val hideIpInfo = preferences.hideIpInfo.stateIn(
+        viewModelScope, SharingStarted.Lazily, false
+    )
+
+    val hideOfflineTunnels = preferences.hideOfflineTunnels.stateIn(
+        viewModelScope, SharingStarted.Lazily, false
+    )
+
+    val latestCloudflaredVersion = preferences.latestCloudflaredVersion.stateIn(
+        viewModelScope, SharingStarted.Lazily, null
+    )
+
     init {
         // Initialize the app state
         viewModelScope.launch {
@@ -85,7 +101,22 @@ class MainViewModel(
             if (setupComplete) {
                 loadCachedTunnels()
                 loadTunnels() // Auto-refresh in background
+                fetchLatestCloudflaredVersion() // Fetch latest version in background
             }
+        }
+    }
+
+    private fun fetchLatestCloudflaredVersion() {
+        viewModelScope.launch {
+            val result = cloudflareRepository.getLatestCloudflaredVersion()
+            result.fold(
+                onSuccess = { version ->
+                    preferences.setLatestCloudflaredVersion(version)
+                },
+                onFailure = { e ->
+                    Log.e("MainViewModel", "Failed to fetch latest cloudflared version", e)
+                }
+            )
         }
     }
 
@@ -257,6 +288,29 @@ class MainViewModel(
 
     fun clearError() {
         _error.value = null
+    }
+
+    // Filter preference setters
+    fun setHideHttpProtocols(hide: Boolean) {
+        viewModelScope.launch {
+            preferences.setHideHttpProtocols(hide)
+        }
+    }
+
+    fun setHideIpInfo(hide: Boolean) {
+        viewModelScope.launch {
+            preferences.setHideIpInfo(hide)
+        }
+    }
+
+    fun setHideOfflineTunnels(hide: Boolean) {
+        viewModelScope.launch {
+            preferences.setHideOfflineTunnels(hide)
+        }
+    }
+
+    fun isVersionOutdated(currentVersion: String?, latestVersion: String?): Boolean {
+        return cloudflareRepository.isVersionOutdated(currentVersion, latestVersion)
     }
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
