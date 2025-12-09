@@ -267,18 +267,31 @@ private fun TunnelCard(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        tunnel.hostname,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    
+                    // Show connection info (colo_name - origin_ip) instead of hostname
+                    if (tunnel.connectionInfo != null) {
+                        Text(
+                            tunnel.connectionInfo,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    
+                    // Show cloudflared version if available
+                    if (tunnel.cloudflaredVersion != null) {
+                        Text(
+                            "Cloudflared: ${tunnel.cloudflaredVersion}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 
-                // Status indicator with color
+                // Status indicator with more prominent colors
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = if (tunnel.isConnected)
-                            MaterialTheme.colorScheme.tertiaryContainer
+                            MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.errorContainer
                     )
                 ) {
@@ -292,7 +305,7 @@ private fun TunnelCard(
                                 Icons.Default.CheckCircle,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                         Text(
@@ -300,7 +313,7 @@ private fun TunnelCard(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = if (tunnel.isConnected)
-                                MaterialTheme.colorScheme.onTertiaryContainer
+                                MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
@@ -381,7 +394,9 @@ private fun ProtocolRow(
         "ssh" -> "ssh"
         else -> "tcp"
     }
-    val command = "cloudflared access $serviceType --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
+    // Use the protocol's hostname if available, otherwise use tunnel's hostname
+    val hostnameToUse = protocol.hostname ?: tunnel.hostname
+    val command = "cloudflared access $serviceType --hostname $hostnameToUse --url localhost:${tunnel.port ?: 8080}"
     
     Card(
         colors = CardDefaults.cardColors(
@@ -403,8 +418,9 @@ private fun ProtocolRow(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
+                // Show the actual hostname from ingress rule instead of serviceUrl
                 Text(
-                    protocol.serviceUrl,
+                    protocol.hostname ?: protocol.serviceUrl,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -443,7 +459,8 @@ private fun buildCombinedCommands(
                     "ssh" -> "ssh"
                     else -> "tcp"
                 }
-                "cloudflared access $serviceType --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
+                val hostnameToUse = protocol.hostname ?: tunnel.hostname
+                "cloudflared access $serviceType --hostname $hostnameToUse --url localhost:${tunnel.port ?: 8080}"
             } else null
         }
     }.joinToString(" && ")

@@ -60,6 +60,14 @@ class CloudflareRepository {
                         
                         // Generate hostname for the tunnel
                         val hostname = "${tunnel.id}.cfargotunnel.com"
+                        
+                        // Extract connection info from first connection
+                        val firstConnection = tunnel.connections?.firstOrNull()
+                        val connectionInfo = if (firstConnection?.coloName != null && firstConnection.originIp != null) {
+                            "${firstConnection.coloName} - ${firstConnection.originIp}"
+                        } else null
+                        
+                        val cloudflaredVersion = firstConnection?.clientVersion
 
                         TunnelInfo(
                             tunnel = tunnel,
@@ -68,7 +76,9 @@ class CloudflareRepository {
                             protocols = protocols,
                             // Tunnel is connected if status is "healthy" or has active connections
                             isConnected = tunnel.status == "healthy" ||
-                                (tunnel.connections?.isNotEmpty() == true)
+                                (tunnel.connections?.isNotEmpty() == true),
+                            connectionInfo = connectionInfo,
+                            cloudflaredVersion = cloudflaredVersion
                         )
                     }
                 }.awaitAll()
@@ -119,7 +129,8 @@ class CloudflareRepository {
 
     /**
      * Extracts all protocols from tunnel configuration ingress rules.
-     * Parses service URLs from ingress rules (e.g., "rdp://localhost:3389" → Protocol("RDP", "rdp://localhost:3389"))
+     * Parses service URLs and hostnames from ingress rules 
+     * (e.g., hostname="ssh.maurodruwel.be", service="ssh://localhost:22" → Protocol("SSH", "ssh://localhost:22", "ssh.maurodruwel.be"))
      * Returns a list of all detected protocols in the tunnel.
      */
     private suspend fun extractProtocolsFromTunnelConfig(token: String, accountId: String, tunnelId: String): List<be.maurodruwel.tunneldash.data.model.Protocol> {
@@ -142,9 +153,10 @@ class CloudflareRepository {
                     if (protocolName.isNotEmpty() && protocolName != service.uppercase()) {
                         protocols.add(be.maurodruwel.tunneldash.data.model.Protocol(
                             name = protocolName,
-                            serviceUrl = service
+                            serviceUrl = service,
+                            hostname = rule.hostname  // e.g., "ssh.maurodruwel.be"
                         ))
-                        Log.d("CloudflareRepository", "Detected protocol '$protocolName' from ingress rule: $service")
+                        Log.d("CloudflareRepository", "Detected protocol '$protocolName' from ingress rule: hostname=${rule.hostname}, service=$service")
                     }
                 }
             }

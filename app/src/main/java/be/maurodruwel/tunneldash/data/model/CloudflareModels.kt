@@ -97,7 +97,8 @@ data class CloudflareAccount(
 // Protocol information extracted from ingress rules
 data class Protocol(
     val name: String,           // e.g., "RDP", "SSH", "TCP"
-    val serviceUrl: String      // e.g., "rdp://localhost:3389"
+    val serviceUrl: String,     // e.g., "rdp://localhost:3389"
+    val hostname: String?       // e.g., "ssh.maurodruwel.be" from ingress rule
 )
 
 // Combined tunnel info for UI
@@ -106,5 +107,7 @@ data class TunnelInfo(
     val hostname: String,
     val port: Int?,
     val protocols: List<Protocol>,
-    val isConnected: Boolean = false
+    val isConnected: Boolean = false,
+    val connectionInfo: String? = null,  // e.g., "DFW - 10.1.0.137"
+    val cloudflaredVersion: String? = null  // e.g., "2022.7.1"
 )
