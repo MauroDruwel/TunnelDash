@@ -403,12 +403,12 @@ private fun TunnelCard(
                     }
                 }
                 
-                // Status indicator with more prominent colors
+                // Status indicator with dark green/red colors
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = if (tunnel.isConnected)
-                            MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.errorContainer
+                            androidx.compose.ui.graphics.Color(0xFF1B5E20).copy(alpha = 0.9f)  // Dark green
+                        else androidx.compose.ui.graphics.Color(0xFFC62828).copy(alpha = 0.9f)  // Dark red
                     )
                 ) {
                     Row(
@@ -416,21 +416,17 @@ private fun TunnelCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (tunnel.isConnected) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
+                        Icon(
+                            if (tunnel.isConnected) Icons.Default.CheckCircle else Icons.Default.CloudOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = androidx.compose.ui.graphics.Color.White
+                        )
                         Text(
                             text = if (tunnel.isConnected) "Online" else "Offline",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (tunnel.isConnected)
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onErrorContainer
+                            color = androidx.compose.ui.graphics.Color.White
                         )
                     }
                 }
