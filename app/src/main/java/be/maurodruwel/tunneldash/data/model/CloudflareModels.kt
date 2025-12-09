@@ -35,6 +35,9 @@ data class ResultInfo(
 
 // Cloudflared Tunnel Models - based on /accounts/{account_id}/cfd_tunnel API
 // See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
+//
+// Port Configuration: Store port number in tunnel metadata field "tunneldashPort"
+// Example metadata: { "tunneldashPort": 3389 } for RDP tunnel
 @JsonClass(generateAdapter = true)
 data class CloudflareTunnel(
     @Json(name = "id") val id: String,
@@ -47,7 +50,7 @@ data class CloudflareTunnel(
     @Json(name = "conns_inactive_at") val connsInactiveAt: String? = null,
     @Json(name = "created_at") val createdAt: String? = null,
     @Json(name = "deleted_at") val deletedAt: String? = null,
-    @Json(name = "metadata") val metadata: Map<String, Any>? = null,
+    @Json(name = "metadata") val metadata: Map<String, Any>? = null, // Store "tunneldashPort" here
     @Json(name = "remote_config") val remoteConfig: Boolean? = null,
     @Json(name = "tun_type") val tunType: String? = null // "cfd_tunnel"
 )
@@ -62,26 +65,6 @@ data class TunnelConnection(
     @Json(name = "opened_at") val openedAt: String? = null,
     @Json(name = "origin_ip") val originIp: String? = null,
     @Json(name = "uuid") val uuid: String? = null
-)
-
-// DNS Record Models
-@JsonClass(generateAdapter = true)
-data class DnsRecord(
-    @Json(name = "id") val id: String,
-    @Json(name = "name") val name: String,
-    @Json(name = "type") val type: String,
-    @Json(name = "content") val content: String,
-    @Json(name = "comment") val comment: String? = null,
-    @Json(name = "proxied") val proxied: Boolean? = null,
-    @Json(name = "ttl") val ttl: Int? = null
-)
-
-// Zone Models
-@JsonClass(generateAdapter = true)
-data class CloudflareZone(
-    @Json(name = "id") val id: String,
-    @Json(name = "name") val name: String,
-    @Json(name = "status") val status: String? = null
 )
 
 // Account Models
