@@ -46,7 +46,7 @@ class CloudflareRepository {
             val tunnels = tunnelsResult.getOrNull() ?: emptyList()
 
             // Convert tunnels to TunnelInfo, extracting port from metadata and service from config
-            val tunnelInfoList = tunnels.mapNotNull { tunnel ->
+            val tunnelInfoList = tunnels.map { tunnel ->
                 // Extract port from tunnel metadata (tunneldashPort field)
                 val port = extractPortFromMetadata(tunnel.metadata)
                 
@@ -59,7 +59,7 @@ class CloudflareRepository {
                 TunnelInfo(
                     tunnel = tunnel,
                     hostname = hostname,
-                    port = port,
+                    port = port,  // Can be null if not configured in metadata
                     service = service,
                     // Tunnel is connected if status is "healthy" or has active connections
                     isConnected = tunnel.status == "healthy" ||
