@@ -93,6 +93,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
     val apiToken by viewModel.apiToken.collectAsState()
+    val accountId by viewModel.selectedAccountId.collectAsState()
     val isTokenValid by viewModel.isTokenValid.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -131,6 +132,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
             AppDestinations.SETTINGS -> {
                 SettingsScreen(
                     apiToken = apiToken,
+                    accountId = accountId,
                     isTokenValid = isTokenValid,
                     isLoading = isLoading,
                     error = error,

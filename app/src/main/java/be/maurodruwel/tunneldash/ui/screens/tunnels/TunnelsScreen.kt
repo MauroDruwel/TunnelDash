@@ -254,9 +254,9 @@ private fun TunnelCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (tunnel.isConnected)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                androidx.compose.ui.graphics.Color(0xFF4CAF50).copy(alpha = 0.2f)  // Vibrant Green 600
             else
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)
+                androidx.compose.ui.graphics.Color(0xFFF44336).copy(alpha = 0.15f)  // Vibrant Red 600
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -358,13 +358,17 @@ private fun TunnelCard(
                 
                 Spacer(modifier = Modifier.height(8.dp))
                 
-                tunnel.protocols.forEach { protocol ->
+                tunnel.protocols.forEachIndexed { index, protocol ->
+                    // Create unique key based on tunnel ID, protocol hostname, and service URL
+                    // This ensures each specific ingress rule can be toggled independently
+                    val protocolKey = "${tunnel.tunnel.id}_${protocol.hostname}_${protocol.serviceUrl}"
+                    
                     ProtocolRow(
                         tunnel = tunnel,
                         protocol = protocol,
-                        enabled = enabledProtocols.getOrDefault("${tunnel.tunnel.id}_${protocol.name}", false),
+                        enabled = enabledProtocols.getOrDefault(protocolKey, false),
                         onToggle = { enabled ->
-                            enabledProtocols["${tunnel.tunnel.id}_${protocol.name}"] = enabled
+                            enabledProtocols[protocolKey] = enabled
                         },
                         onCopy = { command ->
                             copyToClipboard(context, command)
@@ -402,7 +406,9 @@ private fun ProtocolRow(
     }
     // Use the protocol's hostname if available, otherwise use tunnel's hostname
     val hostnameToUse = protocol.hostname ?: tunnel.hostname
-    val command = "cloudflared access $serviceType --hostname $hostnameToUse --url localhost:${tunnel.port ?: 8080}"
+    // Use per-protocol port if available, otherwise use tunnel's fallback port
+    val portToUse = protocol.port ?: tunnel.port ?: 8080
+    val command = "cloudflared access $serviceType --hostname $hostnameToUse --url localhost:$portToUse"
     
     Card(
         colors = CardDefaults.cardColors(

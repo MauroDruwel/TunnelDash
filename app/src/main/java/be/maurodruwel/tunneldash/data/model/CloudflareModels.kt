@@ -98,14 +98,15 @@ data class CloudflareAccount(
 data class Protocol(
     val name: String,           // e.g., "RDP", "SSH", "TCP"
     val serviceUrl: String,     // e.g., "rdp://localhost:3389"
-    val hostname: String?       // e.g., "ssh.maurodruwel.be" from ingress rule
+    val hostname: String?,      // e.g., "ssh.maurodruwel.be" from ingress rule
+    val port: Int?              // Port for this specific protocol from metadata
 )
 
 // Combined tunnel info for UI
 data class TunnelInfo(
     val tunnel: CloudflareTunnel,
     val hostname: String,
-    val port: Int?,
+    val port: Int?,  // Fallback port if no per-protocol ports configured
     val protocols: List<Protocol>,
     val isConnected: Boolean = false,
     val connectionInfo: String? = null,  // e.g., "DFW - 10.1.0.137"

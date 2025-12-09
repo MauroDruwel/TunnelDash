@@ -56,6 +56,7 @@ import be.maurodruwel.tunneldash.ui.theme.SuccessGreen
 @Composable
 fun SettingsScreen(
     apiToken: String?,
+    accountId: String?,
     isTokenValid: Boolean?,
     isLoading: Boolean,
     error: String?,
@@ -86,6 +87,7 @@ fun SettingsScreen(
         ) {
             ApiTokenSection(
                 apiToken = apiToken,
+                accountId = accountId,
                 isTokenValid = isTokenValid,
                 isLoading = isLoading,
                 error = error,
@@ -100,6 +102,9 @@ fun SettingsScreen(
             DangerZone(onClearData = { showClearDataDialog = true })
             
             Spacer(modifier = Modifier.height(32.dp))
+            
+            // App version footer
+            AppVersionFooter()
         }
 
         if (showClearDataDialog) {
@@ -117,6 +122,7 @@ fun SettingsScreen(
 @Composable
 private fun ApiTokenSection(
     apiToken: String?,
+    accountId: String?,
     isTokenValid: Boolean?,
     isLoading: Boolean,
     error: String?,
@@ -127,6 +133,7 @@ private fun ApiTokenSection(
 ) {
     var token by remember(apiToken) { mutableStateOf(apiToken ?: "") }
     var showToken by remember { mutableStateOf(false) }
+    val hasTokenChanged = token != apiToken
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -205,12 +212,30 @@ private fun ApiTokenSection(
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp)
                 )
             }
+            
+            // Show account ID if available (read-only)
+            if (!accountId.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = accountId,
+                    onValueChange = {},  // Read-only
+                    label = { Text("Account ID") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = false,
+                    singleLine = true,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                        disabledBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = { onVerifyApiToken(token) },
-                enabled = !isLoading && token.isNotBlank() && token != apiToken,
+                enabled = !isLoading && token.isNotBlank(),  // Always enabled if token is not blank
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (isLoading) {
@@ -224,7 +249,8 @@ private fun ApiTokenSection(
                 } else {
                     Icon(Icons.Default.Key, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save and Verify Token")
+                    // Show different text based on whether token has changed
+                    Text(if (hasTokenChanged) "Save and Verify Token" else "Verify Token")
                 }
             }
         }
@@ -299,4 +325,27 @@ private fun ClearDataDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
             }
         }
     )
+}
+
+@Composable
+private fun AppVersionFooter() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "TunnelDash",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Version ${be.maurodruwel.tunneldash.BuildConfig.VERSION_NAME} (${be.maurodruwel.tunneldash.BuildConfig.VERSION_CODE})",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }

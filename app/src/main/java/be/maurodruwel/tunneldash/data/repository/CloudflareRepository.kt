@@ -52,11 +52,11 @@ class CloudflareRepository {
             val tunnelInfoList = coroutineScope {
                 tunnels.map { tunnel ->
                     async {
-                        // Extract port from tunnel metadata (tunneldashPort field)
-                        val port = extractPortFromMetadata(tunnel.metadata)
+                        // Extract ports from tunnel metadata (supports per-protocol and fallback)
+                        val portConfig = extractPortsFromMetadata(tunnel.metadata)
                         
                         // Extract protocols from tunnel configuration ingress rules (parallel)
-                        val protocols = extractProtocolsFromTunnelConfig(token, accountId, tunnel.id)
+                        val protocols = extractProtocolsFromTunnelConfig(token, accountId, tunnel.id, portConfig)
                         
                         // Generate hostname for the tunnel
                         val hostname = "${tunnel.id}.cfargotunnel.com"
@@ -75,7 +75,7 @@ class CloudflareRepository {
                         TunnelInfo(
                             tunnel = tunnel,
                             hostname = hostname,
-                            port = port,  // Can be null if not configured in metadata
+                            port = portConfig.fallbackPort,  // Can be null if not configured in metadata
                             protocols = protocols,
                             // Tunnel is connected if status is "healthy" or has active connections
                             isConnected = tunnel.status == "healthy" ||
@@ -117,29 +117,57 @@ class CloudflareRepository {
     }
 
     /**
-     * Extracts port number from tunnel metadata.
-     * Looks for "tunneldashPort" field in the metadata map.
+     * Port configuration extracted from metadata.
+     * Supports both per-protocol ports (map) and fallback port (single value).
      */
-    private fun extractPortFromMetadata(metadata: Map<String, Any>?): Int? {
-        if (metadata == null) return null
+    private data class PortConfig(
+        val perProtocolPorts: Map<String, Int> = emptyMap(),
+        val fallbackPort: Int? = null
+    )
+    
+    /**
+     * Extracts port configuration from tunnel metadata.
+     * Supports two formats:
+     * 1. Per-protocol: {"ssh": 22, "rdp": 3389, "http": 8080}
+     * 2. Fallback (legacy): {"tunneldashPort": 3389}
+     */
+    private fun extractPortsFromMetadata(metadata: Map<String, Any>?): PortConfig {
+        if (metadata == null) return PortConfig()
         
-        // Try to get tunneldashPort from metadata
-        val portValue = metadata["tunneldashPort"]
+        val perProtocolPorts = mutableMapOf<String, Int>()
+        var fallbackPort: Int? = null
         
-        return when (portValue) {
-            is Number -> portValue.toInt()
-            is String -> portValue.toIntOrNull()
-            else -> null
+        for ((key, value) in metadata) {
+            val portValue = when (value) {
+                is Number -> value.toInt()
+                is String -> value.toIntOrNull()
+                is Double -> value.toInt()
+                else -> null
+            }
+            
+            if (portValue != null) {
+                when (key) {
+                    "tunneldashPort" -> fallbackPort = portValue  // Legacy fallback
+                    else -> perProtocolPorts[key.lowercase()] = portValue  // Per-protocol
+                }
+            }
         }
+        
+        return PortConfig(perProtocolPorts, fallbackPort)
     }
 
     /**
      * Extracts all protocols from tunnel configuration ingress rules.
-     * Parses service URLs and hostnames from ingress rules 
-     * (e.g., hostname="ssh.maurodruwel.be", service="ssh://localhost:22" → Protocol("SSH", "ssh://localhost:22", "ssh.maurodruwel.be"))
+     * Parses service URLs and hostnames from ingress rules and assigns ports from config.
+     * (e.g., hostname="ssh.maurodruwel.be", service="ssh://localhost:22" → Protocol("SSH", "ssh://localhost:22", "ssh.maurodruwel.be", 22))
      * Returns a list of all detected protocols in the tunnel.
      */
-    private suspend fun extractProtocolsFromTunnelConfig(token: String, accountId: String, tunnelId: String): List<be.maurodruwel.tunneldash.data.model.Protocol> {
+    private suspend fun extractProtocolsFromTunnelConfig(
+        token: String,
+        accountId: String,
+        tunnelId: String,
+        portConfig: PortConfig
+    ): List<be.maurodruwel.tunneldash.data.model.Protocol> {
         val protocols = mutableListOf<be.maurodruwel.tunneldash.data.model.Protocol>()
         
         try {
@@ -153,16 +181,21 @@ class CloudflareRepository {
                     // Skip catch-all rules (usually http_status:404 at the end)
                     if (service.startsWith("http_status:")) continue
                     
-                    // Extract protocol from service URL (e.g., "rdp://..." -> "RDP")
+                    // Extract protocol from service URL (e.g., "rdp://..." -> "rdp", "http://..." -> "http")
                     val protocolName = service.substringBefore("://", "").uppercase()
+                    val protocolKey = service.substringBefore("://", "").lowercase()  // Preserve original case for key
                     
                     if (protocolName.isNotEmpty() && protocolName != service.uppercase()) {
+                        // Get port for this protocol (per-protocol or fallback)
+                        val port = portConfig.perProtocolPorts[protocolKey] ?: portConfig.fallbackPort
+                        
                         protocols.add(be.maurodruwel.tunneldash.data.model.Protocol(
                             name = protocolName,
                             serviceUrl = service,
-                            hostname = rule.hostname  // e.g., "ssh.maurodruwel.be"
+                            hostname = rule.hostname,  // e.g., "ssh.maurodruwel.be"
+                            port = port
                         ))
-                        Log.d("CloudflareRepository", "Detected protocol '$protocolName' from ingress rule: hostname=${rule.hostname}, service=$service")
+                        Log.d("CloudflareRepository", "Detected protocol '$protocolName' (port=$port) from ingress rule: hostname=${rule.hostname}, service=$service")
                     }
                 }
             }
