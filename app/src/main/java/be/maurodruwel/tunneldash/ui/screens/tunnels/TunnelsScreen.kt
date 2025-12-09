@@ -1,5 +1,8 @@
 package be.maurodruwel.tunneldash.ui.screens.tunnels
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Refresh
@@ -24,7 +29,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,19 +39,24 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import be.maurodruwel.tunneldash.data.model.Protocol
 import be.maurodruwel.tunneldash.data.model.TunnelInfo
-import be.maurodruwel.tunneldash.ui.screens.setup.CommandBox
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +68,11 @@ fun TunnelsScreen(
     contentPadding: PaddingValues = PaddingValues()
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    var selectedCommand by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    
+    // Track enabled protocols: Map<"tunnelId_protocolName", Boolean>
+    val enabledProtocols = remember { mutableStateMapOf<String, Boolean>() }
 
     Scaffold(
         modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
@@ -64,6 +80,18 @@ fun TunnelsScreen(
             TopAppBar(
                 title = { Text("Your Tunnels") },
                 actions = {
+                    // Copy all enabled commands button
+                    if (tunnels.isNotEmpty() && enabledProtocols.values.any { it }) {
+                        IconButton(onClick = {
+                            val commands = buildCombinedCommands(tunnels, enabledProtocols)
+                            copyToClipboard(context, commands)
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Copied all commands!")
+                            }
+                        }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy All")
+                        }
+                    }
                     IconButton(onClick = onRefresh, enabled = !isLoading) {
                         if (isLoading) {
                             CircularProgressIndicator(
@@ -88,14 +116,7 @@ fun TunnelsScreen(
                 isLoading && tunnels.isEmpty() -> LoadingState()
                 error != null && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
                 tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
-                else -> {
-                    Column {
-                        if (selectedCommand.isNotEmpty()) {
-                            CommandArea(selectedCommand, snackbarHostState)
-                        }
-                        TunnelsList(tunnels, snackbarHostState) { selectedCommand = it }
-                    }
-                }
+                else -> TunnelsList(tunnels, snackbarHostState, enabledProtocols)
             }
 
             AnimatedVisibility(
@@ -202,18 +223,18 @@ private fun EmptyState(onRefresh: () -> Unit) {
 private fun TunnelsList(
     tunnels: List<TunnelInfo>,
     snackbarHostState: SnackbarHostState,
-    onTunnelSelected: (String) -> Unit
+    enabledProtocols: MutableMap<String, Boolean>
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(tunnels, key = { "${it.tunnel.id}_${it.hostname}" }) { tunnel ->
+        items(tunnels, key = { it.tunnel.id }) { tunnel ->
             TunnelCard(
                 tunnel = tunnel,
                 snackbarHostState = snackbarHostState,
-                onTunnelSelected = onTunnelSelected
+                enabledProtocols = enabledProtocols
             )
         }
     }
@@ -224,21 +245,16 @@ private fun TunnelsList(
 private fun TunnelCard(
     tunnel: TunnelInfo,
     snackbarHostState: SnackbarHostState,
-    onTunnelSelected: (String) -> Unit
+    enabledProtocols: MutableMap<String, Boolean>
 ) {
-    // Generate command based on service type - cloudflared access creates a local proxy
-    val serviceType = when (tunnel.service.lowercase()) {
-        "rdp" -> "rdp"
-        "ssh" -> "ssh"
-        else -> "tcp"
-    }
-    val command = "cloudflared access $serviceType --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = { onTunnelSelected(command) }
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            // Tunnel header with name and status
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -246,68 +262,197 @@ private fun TunnelCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        tunnel.service,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        tunnel.tunnel.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         tunnel.hostname,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 
-                // Status indicator
+                // Status indicator with color
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = if (tunnel.isConnected)
-                            MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        else MaterialTheme.colorScheme.errorContainer
                     )
                 ) {
-                    Text(
-                        text = if (tunnel.isConnected) "Active" else "Inactive",
+                    Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (tunnel.isConnected)
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (tunnel.isConnected) {
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                        Text(
+                            text = if (tunnel.isConnected) "Online" else "Offline",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (tunnel.isConnected)
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            else MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
                 }
             }
             
+            // Port info if configured
             if (tunnel.port != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Port: ${tunnel.port}",
+                    "Local Port: ${tunnel.port}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "⚠️ Configure tunneldashPort in metadata",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            
+            // Protocols section
+            if (tunnel.protocols.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Divider()
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Text(
+                    "Protocols",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                tunnel.protocols.forEach { protocol ->
+                    ProtocolRow(
+                        tunnel = tunnel,
+                        protocol = protocol,
+                        enabled = enabledProtocols.getOrDefault("${tunnel.tunnel.id}_${protocol.name}", false),
+                        onToggle = { enabled ->
+                            enabledProtocols["${tunnel.tunnel.id}_${protocol.name}"] = enabled
+                        },
+                        onCopy = { command ->
+                            copyToClipboard(context, command)
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Copied ${protocol.name} command!")
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            } else {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "No protocols configured",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            CommandBox(command = command, snackbarHostState = snackbarHostState)
         }
     }
 }
 
 @Composable
-private fun CommandArea(command: String, snackbarHostState: SnackbarHostState) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            "Selected Command",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CommandBox(command = command, snackbarHostState = snackbarHostState)
+private fun ProtocolRow(
+    tunnel: TunnelInfo,
+    protocol: Protocol,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onCopy: (String) -> Unit
+) {
+    val serviceType = when (protocol.name.lowercase()) {
+        "rdp" -> "rdp"
+        "ssh" -> "ssh"
+        else -> "tcp"
     }
+    val command = "cloudflared access $serviceType --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
+    
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (enabled) 
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+            else MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    protocol.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    protocol.serviceUrl,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(onClick = { onCopy(command) }) {
+                    Icon(
+                        Icons.Default.ContentCopy,
+                        contentDescription = "Copy command",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle
+                )
+            }
+        }
+    }
+}
+
+private fun buildCombinedCommands(
+    tunnels: List<TunnelInfo>,
+    enabledProtocols: Map<String, Boolean>
+): String {
+    return tunnels.flatMap { tunnel ->
+        tunnel.protocols.mapNotNull { protocol ->
+            val key = "${tunnel.tunnel.id}_${protocol.name}"
+            if (enabledProtocols.getOrDefault(key, false)) {
+                val serviceType = when (protocol.name.lowercase()) {
+                    "rdp" -> "rdp"
+                    "ssh" -> "ssh"
+                    else -> "tcp"
+                }
+                "cloudflared access $serviceType --hostname ${tunnel.hostname} --url localhost:${tunnel.port ?: 8080}"
+            } else null
+        }
+    }.joinToString(" && ")
+}
+
+private fun copyToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newPlainText("Cloudflared Commands", text)
+    clipboard.setPrimaryClip(clip)
 }
 
 @Composable

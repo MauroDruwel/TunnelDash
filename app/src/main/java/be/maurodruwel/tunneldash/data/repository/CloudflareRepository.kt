@@ -45,27 +45,31 @@ class CloudflareRepository {
             }
             val tunnels = tunnelsResult.getOrNull() ?: emptyList()
 
-            // Convert tunnels to TunnelInfo, extracting port from metadata and service from config
-            val tunnelInfoList = tunnels.map { tunnel ->
-                // Extract port from tunnel metadata (tunneldashPort field)
-                val port = extractPortFromMetadata(tunnel.metadata)
-                
-                // Extract service type from tunnel configuration ingress rules
-                val service = extractServiceFromTunnelConfig(token, accountId, tunnel.id)
-                
-                // Generate hostname for the tunnel
-                val hostname = "${tunnel.id}.cfargotunnel.com"
+            // Fetch all tunnel configurations in parallel
+            val tunnelInfoList = kotlinx.coroutines.async {
+                tunnels.map { tunnel ->
+                    kotlinx.coroutines.async {
+                        // Extract port from tunnel metadata (tunneldashPort field)
+                        val port = extractPortFromMetadata(tunnel.metadata)
+                        
+                        // Extract protocols from tunnel configuration ingress rules (parallel)
+                        val protocols = extractProtocolsFromTunnelConfig(token, accountId, tunnel.id)
+                        
+                        // Generate hostname for the tunnel
+                        val hostname = "${tunnel.id}.cfargotunnel.com"
 
-                TunnelInfo(
-                    tunnel = tunnel,
-                    hostname = hostname,
-                    port = port,  // Can be null if not configured in metadata
-                    service = service,
-                    // Tunnel is connected if status is "healthy" or has active connections
-                    isConnected = tunnel.status == "healthy" ||
-                        (tunnel.connections?.isNotEmpty() == true)
-                )
-            }
+                        TunnelInfo(
+                            tunnel = tunnel,
+                            hostname = hostname,
+                            port = port,  // Can be null if not configured in metadata
+                            protocols = protocols,
+                            // Tunnel is connected if status is "healthy" or has active connections
+                            isConnected = tunnel.status == "healthy" ||
+                                (tunnel.connections?.isNotEmpty() == true)
+                        )
+                    }
+                }.map { it.await() }
+            }.await()
 
             Log.d("CloudflareRepository", "Successfully discovered ${tunnelInfoList.size} tunnel endpoints.")
             Result.success(tunnelInfoList)
@@ -111,11 +115,13 @@ class CloudflareRepository {
     }
 
     /**
-     * Extracts service type from tunnel configuration ingress rules.
-     * Parses the service URL from ingress rules (e.g., "rdp://localhost:3389" → "RDP")
-     * Falls back to "TCP" if service type cannot be determined.
+     * Extracts all protocols from tunnel configuration ingress rules.
+     * Parses service URLs from ingress rules (e.g., "rdp://localhost:3389" → Protocol("RDP", "rdp://localhost:3389"))
+     * Returns a list of all detected protocols in the tunnel.
      */
-    private suspend fun extractServiceFromTunnelConfig(token: String, accountId: String, tunnelId: String): String {
+    private suspend fun extractProtocolsFromTunnelConfig(token: String, accountId: String, tunnelId: String): List<be.maurodruwel.tunneldash.data.model.Protocol> {
+        val protocols = mutableListOf<be.maurodruwel.tunneldash.data.model.Protocol>()
+        
         try {
             val response = api.getTunnelConfiguration(authHeader(token), accountId, tunnelId)
             
@@ -124,21 +130,29 @@ class CloudflareRepository {
                 for (rule in response.result.config.ingress) {
                     val service = rule.service ?: continue
                     
-                    // Extract protocol from service URL (e.g., "rdp://..." -> "RDP")
-                    val protocol = service.substringBefore("://", "").uppercase()
+                    // Skip catch-all rules (usually http_status:404 at the end)
+                    if (service.startsWith("http_status:")) continue
                     
-                    if (protocol.isNotEmpty() && protocol != service.uppercase()) {
-                        Log.d("CloudflareRepository", "Detected service type '$protocol' from ingress rule: $service")
-                        return protocol
+                    // Extract protocol from service URL (e.g., "rdp://..." -> "RDP")
+                    val protocolName = service.substringBefore("://", "").uppercase()
+                    
+                    if (protocolName.isNotEmpty() && protocolName != service.uppercase()) {
+                        protocols.add(be.maurodruwel.tunneldash.data.model.Protocol(
+                            name = protocolName,
+                            serviceUrl = service
+                        ))
+                        Log.d("CloudflareRepository", "Detected protocol '$protocolName' from ingress rule: $service")
                     }
                 }
             }
             
-            Log.d("CloudflareRepository", "No service type found in configuration for tunnel $tunnelId, defaulting to TCP")
+            if (protocols.isEmpty()) {
+                Log.d("CloudflareRepository", "No protocols found in configuration for tunnel $tunnelId")
+            }
         } catch (e: Exception) {
-            Log.e("CloudflareRepository", "Failed to fetch tunnel configuration for $tunnelId, defaulting to TCP", e)
+            Log.e("CloudflareRepository", "Failed to fetch tunnel configuration for $tunnelId", e)
         }
         
-        return "TCP"
+        return protocols
     }
 }

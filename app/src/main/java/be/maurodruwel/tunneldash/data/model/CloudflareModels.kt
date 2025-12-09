@@ -94,11 +94,17 @@ data class CloudflareAccount(
     @Json(name = "name") val name: String
 )
 
+// Protocol information extracted from ingress rules
+data class Protocol(
+    val name: String,           // e.g., "RDP", "SSH", "TCP"
+    val serviceUrl: String      // e.g., "rdp://localhost:3389"
+)
+
 // Combined tunnel info for UI
 data class TunnelInfo(
     val tunnel: CloudflareTunnel,
     val hostname: String,
     val port: Int?,
-    val service: String,
+    val protocols: List<Protocol>,
     val isConnected: Boolean = false
 )
