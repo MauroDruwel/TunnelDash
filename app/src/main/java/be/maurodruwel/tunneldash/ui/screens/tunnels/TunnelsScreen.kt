@@ -51,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -416,7 +417,13 @@ private fun TunnelCard(
                 
                 Spacer(modifier = Modifier.height(8.dp))
                 
-                tunnel.protocols.forEachIndexed { index, protocol ->
+                // Sort protocols: non-HTTP first (RDP, SSH, TCP, etc.), then HTTP at bottom
+                val sortedProtocols = tunnel.protocols.sortedBy { protocol ->
+                    val serviceType = protocol.serviceUrl.substringBefore("://").lowercase()
+                    if (serviceType == "http" || serviceType == "https") 1 else 0
+                }
+                
+                sortedProtocols.forEachIndexed { index, protocol ->
                     // Create unique key based on tunnel ID, protocol hostname, and service URL
                     // This ensures each specific ingress rule can be toggled independently
                     val protocolKey = "${tunnel.tunnel.id}_${protocol.hostname}_${protocol.serviceUrl}"
@@ -525,8 +532,8 @@ private fun ProtocolRow(
                     label = "switch_scale"
                 )
                 
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.androidx.compose.ui.graphics.graphicsLayer {
+                Box(
+                    modifier = Modifier.graphicsLayer {
                         scaleX = scale.value
                         scaleY = scale.value
                     }
