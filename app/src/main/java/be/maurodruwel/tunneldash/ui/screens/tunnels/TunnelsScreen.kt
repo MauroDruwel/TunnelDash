@@ -70,8 +70,10 @@ fun TunnelsScreen(
     hideIpInfo: Boolean,
     hideOfflineTunnels: Boolean,
     latestCloudflaredVersion: String?,
+    enabledProtocolsJson: String?,
     isVersionOutdated: (String?, String?) -> Boolean,
     onRefresh: () -> Unit,
+    onSaveEnabledProtocols: (Map<String, Boolean>) -> Unit,
     contentPadding: PaddingValues = PaddingValues()
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -80,6 +82,29 @@ fun TunnelsScreen(
     
     // Track enabled protocols: Map<"tunnelId_protocolName", Boolean>
     val enabledProtocols = remember { mutableStateMapOf<String, Boolean>() }
+    
+    // Load saved enabled protocols on first composition
+    androidx.compose.runtime.LaunchedEffect(enabledProtocolsJson) {
+        if (enabledProtocolsJson != null && enabledProtocols.isEmpty()) {
+            try {
+                val moshi = com.squareup.moshi.Moshi.Builder()
+                    .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+                    .build()
+                val type = com.squareup.moshi.Types.newParameterizedType(
+                    Map::class.java, 
+                    String::class.java, 
+                    Boolean::class.javaObjectType
+                )
+                val adapter = moshi.adapter<Map<String, Boolean>>(type)
+                val savedProtocols = adapter.fromJson(enabledProtocolsJson)
+                if (savedProtocols != null) {
+                    enabledProtocols.putAll(savedProtocols)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("TunnelsScreen", "Error loading enabled protocols", e)
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
@@ -504,6 +529,8 @@ private fun TunnelCard(
                             enabled = enabledProtocols.getOrDefault(protocolKey, false),
                             onToggle = { enabled ->
                                 enabledProtocols[protocolKey] = enabled
+                                // Save to preferences
+                                onSaveEnabledProtocols(enabledProtocols.toMap())
                             },
                             onCopy = { command ->
                                 copyToClipboard(context, command)

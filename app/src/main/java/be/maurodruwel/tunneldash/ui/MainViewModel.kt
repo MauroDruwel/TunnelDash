@@ -90,6 +90,10 @@ class MainViewModel(
         viewModelScope, SharingStarted.Lazily, null
     )
 
+    val enabledProtocolsJson = preferences.enabledProtocolsJson.stateIn(
+        viewModelScope, SharingStarted.Lazily, null
+    )
+
     init {
         // Initialize the app state
         viewModelScope.launch {
@@ -194,6 +198,9 @@ class MainViewModel(
     fun completeSetup() {
         viewModelScope.launch {
             preferences.setFirstSetupComplete(true)
+            // Trigger initial tunnel load after setup completes
+            loadTunnels()
+            fetchLatestCloudflaredVersion()
         }
     }
 
@@ -306,6 +313,20 @@ class MainViewModel(
     fun setHideOfflineTunnels(hide: Boolean) {
         viewModelScope.launch {
             preferences.setHideOfflineTunnels(hide)
+        }
+    }
+
+    fun saveEnabledProtocols(enabledProtocols: Map<String, Boolean>) {
+        viewModelScope.launch {
+            try {
+                val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+                val type = Types.newParameterizedType(Map::class.java, String::class.java, Boolean::class.javaObjectType)
+                val adapter = moshi.adapter<Map<String, Boolean>>(type)
+                val json = adapter.toJson(enabledProtocols)
+                preferences.setEnabledProtocolsJson(json)
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error saving enabled protocols", e)
+            }
         }
     }
 

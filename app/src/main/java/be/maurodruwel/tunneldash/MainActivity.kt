@@ -104,6 +104,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
     val hideIpInfo by viewModel.hideIpInfo.collectAsState()
     val hideOfflineTunnels by viewModel.hideOfflineTunnels.collectAsState()
     val latestCloudflaredVersion by viewModel.latestCloudflaredVersion.collectAsState()
+    val enabledProtocolsJson by viewModel.enabledProtocolsJson.collectAsState()
 
     Scaffold(
         bottomBar = {
@@ -149,8 +150,10 @@ private fun MainAppContent(viewModel: MainViewModel) {
                     hideIpInfo = hideIpInfo,
                     hideOfflineTunnels = hideOfflineTunnels,
                     latestCloudflaredVersion = latestCloudflaredVersion,
+                    enabledProtocolsJson = enabledProtocolsJson,
                     isVersionOutdated = viewModel::isVersionOutdated,
                     onRefresh = viewModel::loadTunnels,
+                    onSaveEnabledProtocols = viewModel::saveEnabledProtocols,
                     contentPadding = paddingValues
                 )
             }

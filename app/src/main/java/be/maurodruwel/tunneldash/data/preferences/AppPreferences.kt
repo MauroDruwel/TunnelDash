@@ -25,6 +25,7 @@ class AppPreferences(private val context: Context) {
         private val HIDE_IP_INFO = booleanPreferencesKey("hide_ip_info")
         private val HIDE_OFFLINE_TUNNELS = booleanPreferencesKey("hide_offline_tunnels")
         private val LATEST_CLOUDFLARED_VERSION = stringPreferencesKey("latest_cloudflared_version")
+        private val ENABLED_PROTOCOLS_JSON = stringPreferencesKey("enabled_protocols_json")
     }
 
     val cloudflareApiToken: Flow<String?> = context.dataStore.data.map { preferences ->
@@ -61,6 +62,10 @@ class AppPreferences(private val context: Context) {
 
     val latestCloudflaredVersion: Flow<String?> = context.dataStore.data.map { preferences ->
         preferences[LATEST_CLOUDFLARED_VERSION]
+    }
+
+    val enabledProtocolsJson: Flow<String?> = context.dataStore.data.map { preferences ->
+        preferences[ENABLED_PROTOCOLS_JSON]
     }
 
     suspend fun setCloudflareApiToken(token: String) {
@@ -114,6 +119,12 @@ class AppPreferences(private val context: Context) {
     suspend fun setLatestCloudflaredVersion(version: String) {
         context.dataStore.edit { preferences ->
             preferences[LATEST_CLOUDFLARED_VERSION] = version
+        }
+    }
+
+    suspend fun setEnabledProtocolsJson(json: String) {
+        context.dataStore.edit { preferences ->
+            preferences[ENABLED_PROTOCOLS_JSON] = json
         }
     }
 
