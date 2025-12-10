@@ -91,9 +91,15 @@ fun TunnelsScreen(
                     if (tunnels.isNotEmpty() && enabledProtocols.values.any { it }) {
                         IconButton(onClick = {
                             val commands = buildCombinedCommands(tunnels, enabledProtocols)
-                            copyToClipboard(context, commands)
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Copied all commands!")
+                            if (commands.isNotBlank()) {
+                                copyToClipboard(context, commands)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Copied all commands!")
+                                }
+                            } else {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("No commands to copy!")
+                                }
                             }
                         }) {
                             Icon(Icons.Default.ContentCopy, contentDescription = "Copy All")
@@ -611,7 +617,7 @@ private fun buildCombinedCommands(
 ): String {
     return tunnels.flatMap { tunnel ->
         tunnel.protocols.mapNotNull { protocol ->
-            val key = "${tunnel.tunnel.id}_${protocol.name}"
+            val key = "${tunnel.tunnel.id}_${protocol.hostname}_${protocol.serviceUrl}"
             if (enabledProtocols.getOrDefault(key, false)) {
                 val serviceType = when (protocol.name.lowercase()) {
                     "rdp" -> "rdp"
