@@ -26,6 +26,7 @@ class AppPreferences(private val context: Context) {
         private val HIDE_OFFLINE_TUNNELS = booleanPreferencesKey("hide_offline_tunnels")
         private val LATEST_CLOUDFLARED_VERSION = stringPreferencesKey("latest_cloudflared_version")
         private val ENABLED_PROTOCOLS_JSON = stringPreferencesKey("enabled_protocols_json")
+        private val PORT_RANGE_START = stringPreferencesKey("port_range_start")
     }
 
     val cloudflareApiToken: Flow<String?> = context.dataStore.data.map { preferences ->
@@ -66,6 +67,10 @@ class AppPreferences(private val context: Context) {
 
     val enabledProtocolsJson: Flow<String?> = context.dataStore.data.map { preferences ->
         preferences[ENABLED_PROTOCOLS_JSON]
+    }
+
+    val portRangeStart: Flow<String?> = context.dataStore.data.map { preferences ->
+        preferences[PORT_RANGE_START]
     }
 
     suspend fun setCloudflareApiToken(token: String) {
@@ -125,6 +130,12 @@ class AppPreferences(private val context: Context) {
     suspend fun setEnabledProtocolsJson(json: String) {
         context.dataStore.edit { preferences ->
             preferences[ENABLED_PROTOCOLS_JSON] = json
+        }
+    }
+
+    suspend fun setPortRangeStart(portStart: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PORT_RANGE_START] = portStart
         }
     }
 

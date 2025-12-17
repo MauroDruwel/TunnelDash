@@ -80,6 +80,7 @@ fun TunnelDashApp() {
             tokenVerified = tokenVerified,
             onGetStarted = viewModel::onGetStarted,
             onTermuxStepComplete = viewModel::onTermuxStepComplete,
+            onPortRangeSet = viewModel::onPortRangeSet,
             onApiTokenEntered = viewModel::verifyAndSaveApiToken,
             onSetupComplete = viewModel::completeSetup,
             clearError = viewModel::clearError
@@ -105,6 +106,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
     val hideOfflineTunnels by viewModel.hideOfflineTunnels.collectAsState()
     val latestCloudflaredVersion by viewModel.latestCloudflaredVersion.collectAsState()
     val enabledProtocolsJson by viewModel.enabledProtocolsJson.collectAsState()
+    val portRangeStart by viewModel.portRangeStart.collectAsState()
 
     Scaffold(
         bottomBar = {
@@ -167,6 +169,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
                     hideHttpProtocols = hideHttpProtocols,
                     hideIpInfo = hideIpInfo,
                     hideOfflineTunnels = hideOfflineTunnels,
+                    portRangeStart = portRangeStart,
                     onApiTokenChange = viewModel::updateApiToken,
                     onApiTokenInputChanged = viewModel::onApiTokenInputChanged,
                     onVerifyApiToken = viewModel::verifyApiToken,
@@ -174,6 +177,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
                     onHideHttpProtocolsChange = viewModel::setHideHttpProtocols,
                     onHideIpInfoChange = viewModel::setHideIpInfo,
                     onHideOfflineTunnelsChange = viewModel::setHideOfflineTunnels,
+                    onPortRangeStartChange = viewModel::setPortRangeStart,
                     clearError = viewModel::clearError,
                     contentPadding = paddingValues
                 )

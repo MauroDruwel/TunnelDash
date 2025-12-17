@@ -87,6 +87,7 @@ fun SetupScreen(
     tokenVerified: Boolean,
     onGetStarted: () -> Unit,
     onTermuxStepComplete: () -> Unit,
+    onPortRangeSet: (String) -> Unit,
     onApiTokenEntered: (String) -> Unit,
     onSetupComplete: () -> Unit,
     clearError: () -> Unit
@@ -103,6 +104,7 @@ fun SetupScreen(
                         text = when (currentStep) {
                             SetupStep.WELCOME -> "Welcome"
                             SetupStep.TERMUX_INSTRUCTIONS -> "Install Termux"
+                            SetupStep.PORT_RANGE -> "Port Range"
                             SetupStep.API_TOKEN -> "Connect Cloudflare"
                             SetupStep.COMPLETE -> "All Set!"
                         }
@@ -135,6 +137,10 @@ fun SetupScreen(
                 SetupStep.TERMUX_INSTRUCTIONS -> TermuxInstructionsStep(
                     snackbarHostState = snackbarHostState,
                     onContinue = onTermuxStepComplete
+                )
+                SetupStep.PORT_RANGE -> PortRangeStep(
+                    snackbarHostState = snackbarHostState,
+                    onContinue = onPortRangeSet
                 )
                 SetupStep.API_TOKEN -> ApiTokenStep(
                     isLoading = isLoading,
@@ -442,6 +448,108 @@ fun TermuxInstructionsStep(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Skip for now")
+        }
+    }
+}
+
+@Composable
+fun PortRangeStep(
+    snackbarHostState: SnackbarHostState,
+    onContinue: (String) -> Unit
+) {
+    var portRangeStart by remember { mutableStateOf("64000") }
+    
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        // Hero icon
+        Surface(
+            modifier = Modifier.size(100.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.tertiaryContainer
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.Key,
+                    contentDescription = null,
+                    modifier = Modifier.size(52.dp),
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Text(
+            text = "Configure Port Range",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "The app will automatically assign unique ports to each protocol starting from this number. Choose a high range like 64000 to avoid conflicts.",
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // Port range input card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    text = "Starting Port Number",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = portRangeStart,
+                    onValueChange = { portRangeStart = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Port Range Start") },
+                    placeholder = { Text("64000") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "• Recommended: 64000-65535\n• Each protocol gets a unique port\n• Existing metadata ports are preserved\n• Auto-detection from existing configs",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Button(
+            onClick = {
+                val port = portRangeStart.toIntOrNull()
+                if (port != null && port in 1024..65535) {
+                    onContinue(portRangeStart)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = portRangeStart.toIntOrNull()?.let { it in 1024..65535 } ?: false
+        ) {
+            Text("Continue")
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
         }
     }
 }
@@ -789,6 +897,7 @@ private fun CompleteStep(onFinish: () -> Unit) {
 enum class SetupStep(val title: String) {
     WELCOME("Welcome"),
     TERMUX_INSTRUCTIONS("Termux"),
+    PORT_RANGE("Port Range"),
     API_TOKEN("API Token"),
     COMPLETE("Complete")
 }

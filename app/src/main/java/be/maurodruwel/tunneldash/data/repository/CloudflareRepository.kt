@@ -70,7 +70,8 @@ class CloudflareRepository {
 
     suspend fun discoverTunnelEndpoints(
         token: String,
-        accountId: String
+        accountId: String,
+        portRangeStart: String? = null
     ): Result<List<TunnelInfo>> = withContext(Dispatchers.IO) {
         Log.d("CloudflareRepository", "Discovering tunnel endpoints for account $accountId...")
         try {
@@ -81,6 +82,35 @@ class CloudflareRepository {
             }
             val tunnels = tunnelsResult.getOrNull() ?: emptyList()
 
+            // First pass: collect all existing ports from metadata to detect range and avoid duplicates
+            val existingPorts = mutableSetOf<Int>()
+            val detectedPortRange = mutableSetOf<Int>()
+            
+            tunnels.forEach { tunnel ->
+                val portConfig = extractPortsFromMetadata(tunnel.metadata)
+                portConfig.perProtocolPorts.values.forEach { port ->
+                    existingPorts.add(port)
+                    detectedPortRange.add(port)
+                }
+                portConfig.fallbackPort?.let { port ->
+                    existingPorts.add(port)
+                    detectedPortRange.add(port)
+                }
+            }
+            
+            // Detect port range from existing metadata (e.g., if ports like 64000, 64001 exist, use 64000)
+            val effectivePortRangeStart = when {
+                portRangeStart != null -> portRangeStart.toIntOrNull() ?: 64000
+                detectedPortRange.isNotEmpty() -> {
+                    // Find the smallest port in thousands range (e.g., 64000, 65000, etc.)
+                    val detectedStart = detectedPortRange.minOrNull() ?: 64000
+                    (detectedStart / 1000) * 1000  // Round down to nearest thousand
+                }
+                else -> 64000  // Default
+            }
+            
+            Log.d("CloudflareRepository", "Using port range starting at: $effectivePortRangeStart")
+
             // Fetch all tunnel configurations in parallel
             val tunnelInfoList = coroutineScope {
                 tunnels.map { tunnel ->
@@ -89,7 +119,14 @@ class CloudflareRepository {
                         val portConfig = extractPortsFromMetadata(tunnel.metadata)
                         
                         // Extract protocols from tunnel configuration ingress rules (parallel)
-                        val protocols = extractProtocolsFromTunnelConfig(token, accountId, tunnel.id, portConfig)
+                        val protocols = extractProtocolsFromTunnelConfig(
+                            token, 
+                            accountId, 
+                            tunnel.id, 
+                            portConfig, 
+                            effectivePortRangeStart, 
+                            existingPorts
+                        )
                         
                         // Generate hostname for the tunnel
                         val hostname = "${tunnel.id}.cfargotunnel.com"
@@ -192,6 +229,7 @@ class CloudflareRepository {
     /**
      * Extracts all protocols from tunnel configuration ingress rules.
      * Parses service URLs and hostnames from ingress rules and assigns ports from config.
+     * Auto-generates ports from range if not in metadata.
      * (e.g., hostname="ssh.maurodruwel.be", service="ssh://localhost:22" → Protocol("SSH", "ssh://localhost:22", "ssh.maurodruwel.be", 22))
      * Returns a list of all detected protocols in the tunnel.
      */
@@ -199,7 +237,9 @@ class CloudflareRepository {
         token: String,
         accountId: String,
         tunnelId: String,
-        portConfig: PortConfig
+        portConfig: PortConfig,
+        portRangeStart: Int = 64000,
+        existingPorts: MutableSet<Int>
     ): List<be.maurodruwel.tunneldash.data.model.Protocol> {
         val protocols = mutableListOf<be.maurodruwel.tunneldash.data.model.Protocol>()
         
@@ -219,8 +259,19 @@ class CloudflareRepository {
                     val protocolKey = service.substringBefore("://", "").lowercase()  // Preserve original case for key
                     
                     if (protocolName.isNotEmpty() && protocolName != service.uppercase()) {
-                        // Get port for this protocol (per-protocol or fallback)
-                        val port = portConfig.perProtocolPorts[protocolKey] ?: portConfig.fallbackPort
+                        // Get port for this protocol (per-protocol, fallback, or auto-generate from range)
+                        val port = portConfig.perProtocolPorts[protocolKey] 
+                            ?: portConfig.fallbackPort 
+                            ?: run {
+                                // Auto-generate port from range if not in metadata
+                                var candidatePort = portRangeStart
+                                while (existingPorts.contains(candidatePort)) {
+                                    candidatePort++
+                                }
+                                existingPorts.add(candidatePort)
+                                Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for protocol '$protocolName' (not in metadata)")
+                                candidatePort
+                            }
                         
                         protocols.add(be.maurodruwel.tunneldash.data.model.Protocol(
                             name = protocolName,

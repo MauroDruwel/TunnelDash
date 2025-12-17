@@ -63,6 +63,7 @@ fun SettingsScreen(
     hideHttpProtocols: Boolean,
     hideIpInfo: Boolean,
     hideOfflineTunnels: Boolean,
+    portRangeStart: String?,
     onApiTokenChange: (String) -> Unit,
     onApiTokenInputChanged: () -> Unit,
     onVerifyApiToken: (String) -> Unit,
@@ -70,6 +71,7 @@ fun SettingsScreen(
     onHideHttpProtocolsChange: (Boolean) -> Unit,
     onHideIpInfoChange: (Boolean) -> Unit,
     onHideOfflineTunnelsChange: (Boolean) -> Unit,
+    onPortRangeStartChange: (String) -> Unit,
     clearError: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(),
     modifier: Modifier = Modifier
@@ -112,6 +114,13 @@ fun SettingsScreen(
                 onHideHttpProtocolsChange = onHideHttpProtocolsChange,
                 onHideIpInfoChange = onHideIpInfoChange,
                 onHideOfflineTunnelsChange = onHideOfflineTunnelsChange
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            PortRangeSection(
+                portRangeStart = portRangeStart,
+                onPortRangeStartChange = onPortRangeStartChange
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -376,6 +385,71 @@ private fun DisplayOptionsSection(
                     checked = hideOfflineTunnels,
                     onCheckedChange = onHideOfflineTunnelsChange
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortRangeSection(
+    portRangeStart: String?,
+    onPortRangeStartChange: (String) -> Unit
+) {
+    var portInput by remember { mutableStateOf(portRangeStart ?: "64000") }
+    
+    Column {
+        Text(
+            text = "Port Range Configuration",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Configure the starting port for auto-assignment",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                OutlinedTextField(
+                    value = portInput,
+                    onValueChange = { 
+                        portInput = it
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Port Range Start") },
+                    placeholder = { Text("64000") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    supportingText = {
+                        Text(
+                            "Protocols without metadata will be assigned ports starting from this number",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                )
+                
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Button(
+                    onClick = { 
+                        val port = portInput.toIntOrNull()
+                        if (port != null && port in 1024..65535) {
+                            onPortRangeStartChange(portInput)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = portInput.toIntOrNull()?.let { it in 1024..65535 } ?: false
+                ) {
+                    Text("Save Port Range")
+                }
             }
         }
     }

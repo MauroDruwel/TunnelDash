@@ -94,6 +94,10 @@ class MainViewModel(
         viewModelScope, SharingStarted.Lazily, null
     )
 
+    val portRangeStart = preferences.portRangeStart.stateIn(
+        viewModelScope, SharingStarted.Lazily, null
+    )
+
     init {
         // Initialize the app state
         viewModelScope.launch {
@@ -163,7 +167,14 @@ class MainViewModel(
     }
 
     fun onTermuxStepComplete() {
-        _setupStep.value = SetupStep.API_TOKEN
+        _setupStep.value = SetupStep.PORT_RANGE
+    }
+
+    fun onPortRangeSet(portStart: String) {
+        viewModelScope.launch {
+            preferences.setPortRangeStart(portStart)
+            _setupStep.value = SetupStep.API_TOKEN
+        }
     }
 
     fun verifyAndSaveApiToken(token: String) {
@@ -210,8 +221,9 @@ class MainViewModel(
             // Read directly from DataStore to ensure we have the latest value
             val token = preferences.cloudflareApiToken.first()
             val accountId = preferences.selectedAccountId.first()
+            val portRangeStart = preferences.portRangeStart.first()
             
-            Log.d("MainViewModel", "loadTunnels() called - Token: ${if (token != null) "present" else "missing"}, AccountId: ${if (accountId != null) accountId else "missing"}")
+            Log.d("MainViewModel", "loadTunnels() called - Token: ${if (token != null) "present" else "missing"}, AccountId: ${if (accountId != null) accountId else "missing"}, PortRangeStart: $portRangeStart")
             
             if (token == null) {
                 _error.value = "API token is not configured. Please set it in Settings."
@@ -226,7 +238,7 @@ class MainViewModel(
             _isLoading.value = true
             _error.value = null
 
-            val result = cloudflareRepository.discoverTunnelEndpoints(token, accountId)
+            val result = cloudflareRepository.discoverTunnelEndpoints(token, accountId, portRangeStart)
 
             result.fold(
                 onSuccess = { tunnelList ->
@@ -327,6 +339,12 @@ class MainViewModel(
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error saving enabled protocols", e)
             }
+        }
+    }
+
+    fun setPortRangeStart(portStart: String) {
+        viewModelScope.launch {
+            preferences.setPortRangeStart(portStart)
         }
     }
 
