@@ -178,6 +178,7 @@ private fun MainAppContent(viewModel: MainViewModel) {
                     onHideIpInfoChange = viewModel::setHideIpInfo,
                     onHideOfflineTunnelsChange = viewModel::setHideOfflineTunnels,
                     onPortRangeStartChange = viewModel::setPortRangeStart,
+                    onSyncMetadata = viewModel::syncPortsToMetadata,
                     clearError = viewModel::clearError,
                     contentPadding = paddingValues
                 )

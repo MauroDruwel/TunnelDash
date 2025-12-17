@@ -72,6 +72,7 @@ fun SettingsScreen(
     onHideIpInfoChange: (Boolean) -> Unit,
     onHideOfflineTunnelsChange: (Boolean) -> Unit,
     onPortRangeStartChange: (String) -> Unit,
+    onSyncMetadata: () -> Unit,
     clearError: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(),
     modifier: Modifier = Modifier
@@ -120,7 +121,9 @@ fun SettingsScreen(
             
             PortRangeSection(
                 portRangeStart = portRangeStart,
-                onPortRangeStartChange = onPortRangeStartChange
+                onPortRangeStartChange = onPortRangeStartChange,
+                onSyncMetadata = onSyncMetadata,
+                isLoading = isLoading
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -393,9 +396,12 @@ private fun DisplayOptionsSection(
 @Composable
 private fun PortRangeSection(
     portRangeStart: String?,
-    onPortRangeStartChange: (String) -> Unit
+    onPortRangeStartChange: (String) -> Unit,
+    onSyncMetadata: () -> Unit,
+    isLoading: Boolean
 ) {
-    var portInput by remember { mutableStateOf(portRangeStart ?: "50000") }
+    var portInput by remember(portRangeStart) { mutableStateOf(portRangeStart ?: "50000") }
+    val hasPortChanged = portInput != (portRangeStart ?: "50000")
     
     Column {
         Text(
@@ -405,7 +411,7 @@ private fun PortRangeSection(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Configure the starting port for auto-assignment",
+            text = "Configure the starting port for auto-assignment and sync to Cloudflare",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -446,10 +452,46 @@ private fun PortRangeSection(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = portInput.toIntOrNull()?.let { it in 1024..65535 } ?: false
+                    enabled = hasPortChanged && (portInput.toIntOrNull()?.let { it in 1024..65535 } ?: false),
+                    colors = if (hasPortChanged) {
+                        ButtonDefaults.buttonColors()
+                    } else {
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 ) {
-                    Text("Save Port Range")
+                    Text(if (hasPortChanged) "Save Port Range" else "Port Range Saved")
                 }
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                Button(
+                    onClick = onSyncMetadata,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isLoading,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary
+                    )
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onSecondary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text("Sync Ports to Cloudflare Metadata")
+                }
+                
+                Text(
+                    text = "Force sync all port assignments to Cloudflare tunnel metadata. Use this if ports are not persisting across devices.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
         }
     }

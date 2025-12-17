@@ -348,6 +348,46 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Manually sync all current port assignments to Cloudflare metadata.
+     * This forces an update of all hostname->port mappings to the tunnel metadata.
+     */
+    fun syncPortsToMetadata() {
+        viewModelScope.launch {
+            val token = preferences.cloudflareApiToken.first()
+            val accountId = preferences.selectedAccountId.first()
+            
+            if (token == null || accountId == null) {
+                _error.value = "API token or account ID is missing"
+                return@launch
+            }
+            
+            val currentTunnels = _tunnels.value
+            if (currentTunnels.isEmpty()) {
+                _error.value = "No tunnels to sync"
+                return@launch
+            }
+            
+            _isLoading.value = true
+            _error.value = null
+            
+            val result = cloudflareRepository.syncPortsToMetadata(token, accountId, currentTunnels)
+            
+            result.fold(
+                onSuccess = { updatedCount ->
+                    _error.value = "✅ Successfully synced $updatedCount tunnel(s)"
+                    // Reload tunnels to get the updated metadata
+                    loadTunnels()
+                },
+                onFailure = { e ->
+                    _error.value = "Failed to sync metadata: ${e.message}"
+                }
+            )
+            
+            _isLoading.value = false
+        }
+    }
+
     fun isVersionOutdated(currentVersion: String?, latestVersion: String?): Boolean {
         return cloudflareRepository.isVersionOutdated(currentVersion, latestVersion)
     }

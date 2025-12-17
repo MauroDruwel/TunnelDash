@@ -176,8 +176,11 @@ class CloudflareRepository {
                                 val tunnel = tunnels.find { it.id == tunnelId }
                                 if (tunnel != null) {
                                     // Merge existing metadata with new port assignments
+                                    // IMPORTANT: Convert all values to integers to ensure proper JSON serialization
                                     val updatedMetadata = (tunnel.metadata ?: emptyMap()).toMutableMap()
-                                    updatedMetadata.putAll(newPorts)
+                                    newPorts.forEach { (hostname, port) ->
+                                        updatedMetadata[hostname] = port  // Ensure it's stored as Int
+                                    }
                                     
                                     // Update tunnel metadata via API
                                     val request = mapOf("metadata" to updatedMetadata)
@@ -189,13 +192,14 @@ class CloudflareRepository {
                                     )
                                     
                                     if (response.success) {
-                                        Log.d("CloudflareRepository", "Successfully updated metadata for tunnel $tunnelId with ${newPorts.size} new port(s)")
+                                        Log.d("CloudflareRepository", "✅ Successfully persisted metadata for tunnel $tunnelId: ${newPorts.entries.joinToString { "${it.key}:${it.value}" }}")
                                     } else {
-                                        Log.w("CloudflareRepository", "Failed to update metadata for tunnel $tunnelId: ${response.errors.firstOrNull()?.message}")
+                                        val errorMsg = response.errors.firstOrNull()?.message ?: "Unknown error"
+                                        Log.e("CloudflareRepository", "❌ Failed to persist metadata for tunnel $tunnelId: $errorMsg")
                                     }
                                 }
                             } catch (e: Exception) {
-                                Log.e("CloudflareRepository", "Exception updating metadata for tunnel $tunnelId", e)
+                                Log.e("CloudflareRepository", "❌ Exception persisting metadata for tunnel $tunnelId", e)
                             }
                         }
                     }.awaitAll()
@@ -341,5 +345,69 @@ class CloudflareRepository {
         }
         
         return protocols
+    }
+
+    /**
+     * Manually sync all port assignments to Cloudflare metadata.
+     * Forces an update of all hostname->port mappings to the tunnel metadata.
+     */
+    suspend fun syncPortsToMetadata(
+        token: String,
+        accountId: String,
+        tunnelInfoList: List<TunnelInfo>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        Log.d("CloudflareRepository", "Manually syncing ports to metadata for ${tunnelInfoList.size} tunnels...")
+        try {
+            var updatedCount = 0
+            
+            coroutineScope {
+                tunnelInfoList.map { tunnelInfo ->
+                    async {
+                        try {
+                            // Collect all hostname->port mappings from this tunnel's protocols
+                            val portMappings = mutableMapOf<String, Int>()
+                            tunnelInfo.protocols.forEach { protocol ->
+                                if (protocol.hostname != null && protocol.port != null) {
+                                    portMappings[protocol.hostname.lowercase()] = protocol.port
+                                }
+                            }
+                            
+                            if (portMappings.isNotEmpty()) {
+                                // Merge with existing metadata
+                                val updatedMetadata = (tunnelInfo.tunnel.metadata ?: emptyMap()).toMutableMap()
+                                portMappings.forEach { (hostname, port) ->
+                                    updatedMetadata[hostname] = port  // Ensure it's stored as Int
+                                }
+                                
+                                // Update tunnel metadata via API
+                                val request = mapOf("metadata" to updatedMetadata)
+                                val response = api.updateTunnelMetadata(
+                                    authHeader(token),
+                                    accountId,
+                                    tunnelInfo.tunnel.id,
+                                    request
+                                )
+                                
+                                if (response.success) {
+                                    updatedCount++
+                                    Log.d("CloudflareRepository", "✅ Synced metadata for tunnel ${tunnelInfo.tunnel.name}: ${portMappings.entries.joinToString { "${it.key}:${it.value}" }}")
+                                } else {
+                                    val errorMsg = response.errors.firstOrNull()?.message ?: "Unknown error"
+                                    Log.e("CloudflareRepository", "❌ Failed to sync metadata for tunnel ${tunnelInfo.tunnel.name}: $errorMsg")
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Log.e("CloudflareRepository", "❌ Exception syncing metadata for tunnel ${tunnelInfo.tunnel.name}", e)
+                        }
+                    }
+                }.awaitAll()
+            }
+            
+            Log.d("CloudflareRepository", "✅ Successfully synced metadata for $updatedCount/${tunnelInfoList.size} tunnels")
+            Result.success(updatedCount)
+        } catch (e: Exception) {
+            Log.e("CloudflareRepository", "Exception during metadata sync", e)
+            Result.failure(e)
+        }
     }
 }
