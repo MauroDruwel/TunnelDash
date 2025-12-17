@@ -457,7 +457,7 @@ fun PortRangeStep(
     snackbarHostState: SnackbarHostState,
     onContinue: (String) -> Unit
 ) {
-    var portRangeStart by remember { mutableStateOf("49152") }
+    var portRangeStart by remember { mutableStateOf("50000") }
     
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -491,7 +491,7 @@ fun PortRangeStep(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "The app will automatically assign unique ports to each hostname starting from this number. Default is 49152 (IANA dynamic/private port range 49152-65535) to minimize conflicts.",
+            text = "The app will automatically assign unique ports to each hostname starting from this number. Default is 50000 to minimize conflicts with other services.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -520,7 +520,7 @@ fun PortRangeStep(
                     onValueChange = { portRangeStart = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Port Range Start") },
-                    placeholder = { Text("49152") },
+                    placeholder = { Text("50000") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true
                 )
@@ -528,7 +528,7 @@ fun PortRangeStep(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "• Default: 49152 (IANA dynamic/private range)\n• Each hostname gets a unique port (e.g., rdp-server.example.com: 49152)\n• Existing metadata ports are preserved\n• Auto-detection from existing configs",
+                    text = "• Default: 50000 (safe high-range port)\n• Each hostname gets a unique port (e.g., rdp-server.example.com:50000)\n• Existing metadata ports are preserved\n• Auto-detection from existing configs\n• Ports are editable in the UI and sync across devices",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

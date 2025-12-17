@@ -37,9 +37,9 @@ data class ResultInfo(
 // See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
 //
 // TunnelDash Configuration in Metadata:
-// - Use hostname as key with port number as value (e.g., "rdp-irongolem.maurodruwel.be": 49152)
+// - Use hostname as key with port number as value (e.g., "rdp-irongolem.maurodruwel.be": 50000)
 // - Service type is auto-detected from tunnel configuration ingress rules (e.g., rdp://localhost:3389)
-// - Example metadata: { "rdp-irongolem.maurodruwel.be": 49152, "ssh-server1.example.com": 49153 }
+// - Example metadata: { "rdp-irongolem.maurodruwel.be": 50000, "ssh-server1.example.com": 50001 }
 @JsonClass(generateAdapter = true)
 data class CloudflareTunnel(
     @Json(name = "id") val id: String,

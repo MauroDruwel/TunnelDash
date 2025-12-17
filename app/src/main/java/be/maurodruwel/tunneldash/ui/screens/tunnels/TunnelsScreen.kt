@@ -604,9 +604,10 @@ private fun ProtocolRow(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                // Show the actual hostname from ingress rule instead of serviceUrl
+                // Show the actual hostname with port from ingress rule
+                val hostnameDisplay = protocol.hostname ?: protocol.serviceUrl
                 Text(
-                    protocol.hostname ?: protocol.serviceUrl,
+                    "$hostnameDisplay:$portToUse",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

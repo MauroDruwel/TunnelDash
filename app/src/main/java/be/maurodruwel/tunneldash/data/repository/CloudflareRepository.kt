@@ -94,15 +94,15 @@ class CloudflareRepository {
                 }
             }
             
-            // Detect port range from existing metadata (e.g., if ports like 49152, 49153 exist, use 49152)
+            // Detect port range from existing metadata (e.g., if ports like 50000, 50001 exist, use 50000)
             val effectivePortRangeStart = when {
-                portRangeStart != null -> portRangeStart.toIntOrNull() ?: 49152
+                portRangeStart != null -> portRangeStart.toIntOrNull() ?: 50000
                 detectedPortRange.isNotEmpty() -> {
                     // Find the smallest port in thousands range (e.g., 49152, 50000, etc.)
-                    val detectedStart = detectedPortRange.minOrNull() ?: 49152
+                    val detectedStart = detectedPortRange.minOrNull() ?: 50000
                     (detectedStart / 1000) * 1000  // Round down to nearest thousand
                 }
-                else -> 49152  // Default: IANA dynamic/private port range (49152-65535)
+                else -> 50000  // Default: Safe high-range port to avoid conflicts
             }
             
             Log.d("CloudflareRepository", "Using port range starting at: $effectivePortRangeStart")
@@ -241,7 +241,7 @@ class CloudflareRepository {
     
     /**
      * Extracts port configuration from tunnel metadata.
-     * Only supports hostname-based keys (e.g., "rdp-irongolem.maurodruwel.be": 49152)
+     * Only supports hostname-based keys (e.g., "rdp-irongolem.maurodruwel.be": 50000)
      * Any other format is ignored.
      */
     private fun extractPortsFromMetadata(metadata: Map<String, Any>?): PortConfig {
@@ -270,8 +270,8 @@ class CloudflareRepository {
      * Extracts all protocols from tunnel configuration ingress rules.
      * Parses service URLs and hostnames from ingress rules and assigns ports from config.
      * Port lookup:
-     * 1. Hostname-based key in metadata (e.g., "rdp-irongolem.maurodruwel.be": 49152)
-     * 2. Auto-assigned from port range (e.g., 49152, 49153, 49154...)
+     * 1. Hostname-based key in metadata (e.g., "rdp-irongolem.maurodruwel.be": 50000)
+     * 2. Auto-assigned from port range (e.g., 50000, 50001, 50002...)
      * Returns a list of all detected protocols in the tunnel.
      */
     private suspend fun extractProtocolsFromTunnelConfig(
@@ -279,7 +279,7 @@ class CloudflareRepository {
         accountId: String,
         tunnelId: String,
         portConfig: PortConfig,
-        portRangeStart: Int = 49152,
+        portRangeStart: Int = 50000,
         existingPorts: MutableSet<Int>,
         newPortAssignments: MutableMap<String, Int>  // Track new port assignments
     ): List<be.maurodruwel.tunneldash.data.model.Protocol> {
