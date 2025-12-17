@@ -457,7 +457,7 @@ fun PortRangeStep(
     snackbarHostState: SnackbarHostState,
     onContinue: (String) -> Unit
 ) {
-    var portRangeStart by remember { mutableStateOf("64000") }
+    var portRangeStart by remember { mutableStateOf("49152") }
     
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -491,7 +491,7 @@ fun PortRangeStep(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "The app will automatically assign unique ports to each protocol starting from this number. Choose a high range like 64000 to avoid conflicts.",
+            text = "The app will automatically assign unique ports to each protocol starting from this number. Default is 49152 (IANA dynamic/private port range 49152-65535) to minimize conflicts.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -520,7 +520,7 @@ fun PortRangeStep(
                     onValueChange = { portRangeStart = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Port Range Start") },
-                    placeholder = { Text("64000") },
+                    placeholder = { Text("49152") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true
                 )
@@ -528,7 +528,7 @@ fun PortRangeStep(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "• Recommended: 64000-65535\n• Each protocol gets a unique port\n• Existing metadata ports are preserved\n• Auto-detection from existing configs",
+                    text = "• Default: 49152 (IANA dynamic/private range)\n• Each hostname gets a unique port (e.g., rdp-server.example.com: 49152)\n• Existing metadata ports are preserved\n• Auto-detection from existing configs",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

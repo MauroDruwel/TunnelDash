@@ -98,15 +98,15 @@ class CloudflareRepository {
                 }
             }
             
-            // Detect port range from existing metadata (e.g., if ports like 64000, 64001 exist, use 64000)
+            // Detect port range from existing metadata (e.g., if ports like 49152, 49153 exist, use 49152)
             val effectivePortRangeStart = when {
-                portRangeStart != null -> portRangeStart.toIntOrNull() ?: 64000
+                portRangeStart != null -> portRangeStart.toIntOrNull() ?: 49152
                 detectedPortRange.isNotEmpty() -> {
-                    // Find the smallest port in thousands range (e.g., 64000, 65000, etc.)
-                    val detectedStart = detectedPortRange.minOrNull() ?: 64000
+                    // Find the smallest port in thousands range (e.g., 49152, 50000, etc.)
+                    val detectedStart = detectedPortRange.minOrNull() ?: 49152
                     (detectedStart / 1000) * 1000  // Round down to nearest thousand
                 }
-                else -> 64000  // Default
+                else -> 49152  // Default: IANA dynamic/private port range (49152-65535)
             }
             
             Log.d("CloudflareRepository", "Using port range starting at: $effectivePortRangeStart")
@@ -197,9 +197,10 @@ class CloudflareRepository {
     
     /**
      * Extracts port configuration from tunnel metadata.
-     * Supports two formats:
-     * 1. Per-protocol: {"ssh": 22, "rdp": 3389, "http": 8080}
-     * 2. Fallback (legacy): {"tunneldashPort": 3389}
+     * Supports three formats:
+     * 1. Per-hostname: {"rdp-irongolem.maurodruwel.be": 49152, "ssh-server.example.com": 49153}
+     * 2. Per-protocol (legacy): {"ssh": 22, "rdp": 3389, "http": 8080}
+     * 3. Fallback (legacy): {"tunneldashPort": 3389}
      */
     private fun extractPortsFromMetadata(metadata: Map<String, Any>?): PortConfig {
         if (metadata == null) return PortConfig()
@@ -218,7 +219,11 @@ class CloudflareRepository {
             if (portValue != null) {
                 when (key) {
                     "tunneldashPort" -> fallbackPort = portValue  // Legacy fallback
-                    else -> perProtocolPorts[key.lowercase()] = portValue  // Per-protocol
+                    else -> {
+                        // Supports both hostname-based keys (e.g., "rdp-irongolem.maurodruwel.be")
+                        // and protocol-based keys (e.g., "ssh")
+                        perProtocolPorts[key.lowercase()] = portValue
+                    }
                 }
             }
         }
@@ -229,8 +234,12 @@ class CloudflareRepository {
     /**
      * Extracts all protocols from tunnel configuration ingress rules.
      * Parses service URLs and hostnames from ingress rules and assigns ports from config.
-     * Auto-generates ports from range if not in metadata.
-     * (e.g., hostname="ssh.maurodruwel.be", service="ssh://localhost:22" → Protocol("SSH", "ssh://localhost:22", "ssh.maurodruwel.be", 22))
+     * Port lookup priority:
+     * 1. Hostname-based key (e.g., "rdp-irongolem.maurodruwel.be": 49152)
+     * 2. Protocol-based key (e.g., "rdp": 3389)
+     * 3. Fallback port (e.g., "tunneldashPort": 3389)
+     * 4. Auto-generated from port range (e.g., 49152, 49153, 49154...)
+     * (e.g., hostname="ssh.maurodruwel.be", service="ssh://localhost:22" → Protocol("SSH", "ssh://localhost:22", "ssh.maurodruwel.be", 49152))
      * Returns a list of all detected protocols in the tunnel.
      */
     private suspend fun extractProtocolsFromTunnelConfig(
@@ -238,7 +247,7 @@ class CloudflareRepository {
         accountId: String,
         tunnelId: String,
         portConfig: PortConfig,
-        portRangeStart: Int = 64000,
+        portRangeStart: Int = 49152,
         existingPorts: MutableSet<Int>
     ): List<be.maurodruwel.tunneldash.data.model.Protocol> {
         val protocols = mutableListOf<be.maurodruwel.tunneldash.data.model.Protocol>()
@@ -256,11 +265,16 @@ class CloudflareRepository {
                     
                     // Extract protocol from service URL (e.g., "rdp://..." -> "rdp", "http://..." -> "http")
                     val protocolName = service.substringBefore("://", "").uppercase()
-                    val protocolKey = service.substringBefore("://", "").lowercase()  // Preserve original case for key
+                    val protocolKey = service.substringBefore("://", "").lowercase()
+                    val hostname = rule.hostname?.lowercase()  // e.g., "rdp-irongolem.maurodruwel.be"
                     
                     if (protocolName.isNotEmpty() && protocolName != service.uppercase()) {
-                        // Get port for this protocol (per-protocol, fallback, or auto-generate from range)
-                        val port = portConfig.perProtocolPorts[protocolKey] 
+                        // Priority 1: Try hostname-based key first (e.g., "rdp-irongolem.maurodruwel.be")
+                        // Priority 2: Try protocol-based key (e.g., "rdp")
+                        // Priority 3: Use fallback port
+                        // Priority 4: Auto-generate from range
+                        val port = hostname?.let { portConfig.perProtocolPorts[it] }
+                            ?: portConfig.perProtocolPorts[protocolKey]
                             ?: portConfig.fallbackPort 
                             ?: run {
                                 // Auto-generate port from range if not in metadata
@@ -269,14 +283,15 @@ class CloudflareRepository {
                                     candidatePort++
                                 }
                                 existingPorts.add(candidatePort)
-                                Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for protocol '$protocolName' (not in metadata)")
+                                val lookupKey = hostname ?: protocolKey
+                                Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for '$lookupKey' (not in metadata)")
                                 candidatePort
                             }
                         
                         protocols.add(be.maurodruwel.tunneldash.data.model.Protocol(
                             name = protocolName,
                             serviceUrl = service,
-                            hostname = rule.hostname,  // e.g., "ssh.maurodruwel.be"
+                            hostname = rule.hostname,  // e.g., "rdp-irongolem.maurodruwel.be"
                             port = port
                         ))
                         Log.d("CloudflareRepository", "Detected protocol '$protocolName' (port=$port) from ingress rule: hostname=${rule.hostname}, service=$service")

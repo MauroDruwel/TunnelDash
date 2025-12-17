@@ -395,7 +395,7 @@ private fun PortRangeSection(
     portRangeStart: String?,
     onPortRangeStartChange: (String) -> Unit
 ) {
-    var portInput by remember { mutableStateOf(portRangeStart ?: "64000") }
+    var portInput by remember { mutableStateOf(portRangeStart ?: "49152") }
     
     Column {
         Text(
@@ -425,7 +425,7 @@ private fun PortRangeSection(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Port Range Start") },
-                    placeholder = { Text("64000") },
+                    placeholder = { Text("49152") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     supportingText = {
