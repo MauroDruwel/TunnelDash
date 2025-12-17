@@ -4,8 +4,10 @@ import be.maurodruwel.tunneldash.data.model.CloudflareAccount
 import be.maurodruwel.tunneldash.data.model.CloudflareResponse
 import be.maurodruwel.tunneldash.data.model.CloudflareTunnel
 import be.maurodruwel.tunneldash.data.model.TunnelConfiguration
+import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -52,4 +54,20 @@ interface CloudflareApi {
         @Path("account_id") accountId: String,
         @Path("tunnel_id") tunnelId: String
     ): CloudflareResponse<TunnelConfiguration>
+
+    /**
+     * Update tunnel metadata.
+     * Used to persist auto-assigned ports for hostnames.
+     * 
+     * Required Token Permissions: Cloudflare Tunnel:Edit
+     * 
+     * See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
+     */
+    @PATCH("accounts/{account_id}/cfd_tunnel/{tunnel_id}")
+    suspend fun updateTunnelMetadata(
+        @Header("Authorization") auth: String,
+        @Path("account_id") accountId: String,
+        @Path("tunnel_id") tunnelId: String,
+        @Body metadata: Map<String, Any>
+    ): CloudflareResponse<CloudflareTunnel>
 }

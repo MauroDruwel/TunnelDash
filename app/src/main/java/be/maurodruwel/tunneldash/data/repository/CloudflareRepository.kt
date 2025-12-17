@@ -107,12 +107,18 @@ class CloudflareRepository {
             
             Log.d("CloudflareRepository", "Using port range starting at: $effectivePortRangeStart")
 
+            // Track tunnels that need metadata updates (hostname -> port mappings to persist)
+            val metadataUpdates = mutableMapOf<String, MutableMap<String, Int>>()
+
             // Fetch all tunnel configurations in parallel
             val tunnelInfoList = coroutineScope {
                 tunnels.map { tunnel ->
                     async {
                         // Extract ports from tunnel metadata (supports per-protocol and fallback)
                         val portConfig = extractPortsFromMetadata(tunnel.metadata)
+                        
+                        // Track new port assignments for this tunnel
+                        val newPortAssignments = mutableMapOf<String, Int>()
                         
                         // Extract protocols from tunnel configuration ingress rules (parallel)
                         val protocols = extractProtocolsFromTunnelConfig(
@@ -121,8 +127,14 @@ class CloudflareRepository {
                             tunnel.id, 
                             portConfig, 
                             effectivePortRangeStart, 
-                            existingPorts
+                            existingPorts,
+                            newPortAssignments  // Pass to track new assignments
                         )
+                        
+                        // If new ports were assigned, track them for metadata update
+                        if (newPortAssignments.isNotEmpty()) {
+                            metadataUpdates[tunnel.id] = newPortAssignments
+                        }
                         
                         // Generate hostname for the tunnel
                         val hostname = "${tunnel.id}.cfargotunnel.com"
@@ -151,6 +163,43 @@ class CloudflareRepository {
                         )
                     }
                 }.awaitAll()
+            }
+
+            // Persist auto-assigned ports to tunnel metadata
+            if (metadataUpdates.isNotEmpty()) {
+                Log.d("CloudflareRepository", "Persisting ${metadataUpdates.size} tunnel metadata updates...")
+                coroutineScope {
+                    metadataUpdates.map { (tunnelId, newPorts) ->
+                        async {
+                            try {
+                                // Find the tunnel to get its existing metadata
+                                val tunnel = tunnels.find { it.id == tunnelId }
+                                if (tunnel != null) {
+                                    // Merge existing metadata with new port assignments
+                                    val updatedMetadata = (tunnel.metadata ?: emptyMap()).toMutableMap()
+                                    updatedMetadata.putAll(newPorts)
+                                    
+                                    // Update tunnel metadata via API
+                                    val request = mapOf("metadata" to updatedMetadata)
+                                    val response = api.updateTunnelMetadata(
+                                        authHeader(token),
+                                        accountId,
+                                        tunnelId,
+                                        request
+                                    )
+                                    
+                                    if (response.success) {
+                                        Log.d("CloudflareRepository", "Successfully updated metadata for tunnel $tunnelId with ${newPorts.size} new port(s)")
+                                    } else {
+                                        Log.w("CloudflareRepository", "Failed to update metadata for tunnel $tunnelId: ${response.errors.firstOrNull()?.message}")
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                Log.e("CloudflareRepository", "Exception updating metadata for tunnel $tunnelId", e)
+                            }
+                        }
+                    }.awaitAll()
+                }
             }
 
             // Sort tunnels: online first, then offline
@@ -231,7 +280,8 @@ class CloudflareRepository {
         tunnelId: String,
         portConfig: PortConfig,
         portRangeStart: Int = 49152,
-        existingPorts: MutableSet<Int>
+        existingPorts: MutableSet<Int>,
+        newPortAssignments: MutableMap<String, Int>  // Track new port assignments
     ): List<be.maurodruwel.tunneldash.data.model.Protocol> {
         val protocols = mutableListOf<be.maurodruwel.tunneldash.data.model.Protocol>()
         
@@ -260,7 +310,15 @@ class CloudflareRepository {
                                     candidatePort++
                                 }
                                 existingPorts.add(candidatePort)
-                                Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for hostname '$hostname' (not in metadata)")
+                                
+                                // Track this new assignment for metadata update
+                                if (hostname != null) {
+                                    newPortAssignments[hostname] = candidatePort
+                                    Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for hostname '$hostname' (will persist to metadata)")
+                                } else {
+                                    Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for hostname '$hostname' (no hostname, cannot persist)")
+                                }
+                                
                                 candidatePort
                             }
                         
