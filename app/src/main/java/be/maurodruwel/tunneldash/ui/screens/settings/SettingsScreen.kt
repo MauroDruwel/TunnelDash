@@ -430,7 +430,7 @@ private fun PortRangeSection(
                     singleLine = true,
                     supportingText = {
                         Text(
-                            "Protocols without metadata will be assigned ports starting from this number",
+                            "Hostnames without metadata will be assigned ports starting from this number",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

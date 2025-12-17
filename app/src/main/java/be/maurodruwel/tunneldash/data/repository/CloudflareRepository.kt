@@ -88,11 +88,7 @@ class CloudflareRepository {
             
             tunnels.forEach { tunnel ->
                 val portConfig = extractPortsFromMetadata(tunnel.metadata)
-                portConfig.perProtocolPorts.values.forEach { port ->
-                    existingPorts.add(port)
-                    detectedPortRange.add(port)
-                }
-                portConfig.fallbackPort?.let { port ->
+                portConfig.hostnameToPort.values.forEach { port ->
                     existingPorts.add(port)
                     detectedPortRange.add(port)
                 }
@@ -145,7 +141,7 @@ class CloudflareRepository {
                         TunnelInfo(
                             tunnel = tunnel,
                             hostname = hostname,
-                            port = portConfig.fallbackPort,  // Can be null if not configured in metadata
+                            port = null,  // No fallback port - only hostname-based ports
                             protocols = protocols,
                             // Tunnel is connected if status is "healthy" or has active connections
                             isConnected = tunnel.status == "healthy" ||
@@ -188,25 +184,21 @@ class CloudflareRepository {
 
     /**
      * Port configuration extracted from metadata.
-     * Supports both per-protocol ports (map) and fallback port (single value).
+     * Simple hostname-to-port mapping only.
      */
     private data class PortConfig(
-        val perProtocolPorts: Map<String, Int> = emptyMap(),
-        val fallbackPort: Int? = null
+        val hostnameToPort: Map<String, Int> = emptyMap()
     )
     
     /**
      * Extracts port configuration from tunnel metadata.
-     * Supports three formats:
-     * 1. Per-hostname: {"rdp-irongolem.maurodruwel.be": 49152, "ssh-server.example.com": 49153}
-     * 2. Per-protocol (legacy): {"ssh": 22, "rdp": 3389, "http": 8080}
-     * 3. Fallback (legacy): {"tunneldashPort": 3389}
+     * Only supports hostname-based keys (e.g., "rdp-irongolem.maurodruwel.be": 49152)
+     * Any other format is ignored.
      */
     private fun extractPortsFromMetadata(metadata: Map<String, Any>?): PortConfig {
         if (metadata == null) return PortConfig()
         
-        val perProtocolPorts = mutableMapOf<String, Int>()
-        var fallbackPort: Int? = null
+        val hostnameToPort = mutableMapOf<String, Int>()
         
         for ((key, value) in metadata) {
             val portValue = when (value) {
@@ -217,29 +209,20 @@ class CloudflareRepository {
             }
             
             if (portValue != null) {
-                when (key) {
-                    "tunneldashPort" -> fallbackPort = portValue  // Legacy fallback
-                    else -> {
-                        // Supports both hostname-based keys (e.g., "rdp-irongolem.maurodruwel.be")
-                        // and protocol-based keys (e.g., "ssh")
-                        perProtocolPorts[key.lowercase()] = portValue
-                    }
-                }
+                // Only store hostname keys (ignore any other keys)
+                hostnameToPort[key.lowercase()] = portValue
             }
         }
         
-        return PortConfig(perProtocolPorts, fallbackPort)
+        return PortConfig(hostnameToPort)
     }
 
     /**
      * Extracts all protocols from tunnel configuration ingress rules.
      * Parses service URLs and hostnames from ingress rules and assigns ports from config.
-     * Port lookup priority:
-     * 1. Hostname-based key (e.g., "rdp-irongolem.maurodruwel.be": 49152)
-     * 2. Protocol-based key (e.g., "rdp": 3389)
-     * 3. Fallback port (e.g., "tunneldashPort": 3389)
-     * 4. Auto-generated from port range (e.g., 49152, 49153, 49154...)
-     * (e.g., hostname="ssh.maurodruwel.be", service="ssh://localhost:22" → Protocol("SSH", "ssh://localhost:22", "ssh.maurodruwel.be", 49152))
+     * Port lookup:
+     * 1. Hostname-based key in metadata (e.g., "rdp-irongolem.maurodruwel.be": 49152)
+     * 2. Auto-assigned from port range (e.g., 49152, 49153, 49154...)
      * Returns a list of all detected protocols in the tunnel.
      */
     private suspend fun extractProtocolsFromTunnelConfig(
@@ -265,17 +248,11 @@ class CloudflareRepository {
                     
                     // Extract protocol from service URL (e.g., "rdp://..." -> "rdp", "http://..." -> "http")
                     val protocolName = service.substringBefore("://", "").uppercase()
-                    val protocolKey = service.substringBefore("://", "").lowercase()
                     val hostname = rule.hostname?.lowercase()  // e.g., "rdp-irongolem.maurodruwel.be"
                     
                     if (protocolName.isNotEmpty() && protocolName != service.uppercase()) {
-                        // Priority 1: Try hostname-based key first (e.g., "rdp-irongolem.maurodruwel.be")
-                        // Priority 2: Try protocol-based key (e.g., "rdp")
-                        // Priority 3: Use fallback port
-                        // Priority 4: Auto-generate from range
-                        val port = hostname?.let { portConfig.perProtocolPorts[it] }
-                            ?: portConfig.perProtocolPorts[protocolKey]
-                            ?: portConfig.fallbackPort 
+                        // Simple port lookup: use hostname key or auto-assign
+                        val port = hostname?.let { portConfig.hostnameToPort[it] }
                             ?: run {
                                 // Auto-generate port from range if not in metadata
                                 var candidatePort = portRangeStart
@@ -283,8 +260,7 @@ class CloudflareRepository {
                                     candidatePort++
                                 }
                                 existingPorts.add(candidatePort)
-                                val lookupKey = hostname ?: protocolKey
-                                Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for '$lookupKey' (not in metadata)")
+                                Log.d("CloudflareRepository", "Auto-assigned port $candidatePort for hostname '$hostname' (not in metadata)")
                                 candidatePort
                             }
                         

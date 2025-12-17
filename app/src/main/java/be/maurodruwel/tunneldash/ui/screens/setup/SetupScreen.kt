@@ -491,7 +491,7 @@ fun PortRangeStep(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "The app will automatically assign unique ports to each protocol starting from this number. Default is 49152 (IANA dynamic/private port range 49152-65535) to minimize conflicts.",
+            text = "The app will automatically assign unique ports to each hostname starting from this number. Default is 49152 (IANA dynamic/private port range 49152-65535) to minimize conflicts.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
