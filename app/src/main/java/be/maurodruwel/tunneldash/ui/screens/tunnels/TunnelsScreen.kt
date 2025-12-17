@@ -155,8 +155,16 @@ fun TunnelsScreen(
                 error != null && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
                 tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
                 else -> TunnelsList(
-                    tunnels, lastRefreshTime, hideHttpProtocols, hideIpInfo, hideOfflineTunnels,
-                    latestCloudflaredVersion, isVersionOutdated, snackbarHostState, enabledProtocols
+                    tunnels,
+                    lastRefreshTime,
+                    hideHttpProtocols,
+                    hideIpInfo,
+                    hideOfflineTunnels,
+                    latestCloudflaredVersion,
+                    isVersionOutdated,
+                    snackbarHostState,
+                    enabledProtocols,
+                    onSaveEnabledProtocols,
                 )
             }
 
@@ -270,7 +278,8 @@ private fun TunnelsList(
     latestCloudflaredVersion: String?,
     isVersionOutdated: (String?, String?) -> Boolean,
     snackbarHostState: SnackbarHostState,
-    enabledProtocols: MutableMap<String, Boolean>
+    enabledProtocols: MutableMap<String, Boolean>,
+    onSaveEnabledProtocols: (Map<String, Boolean>) -> Unit
 ) {
     // Filter tunnels based on settings
     val filteredTunnels = remember(tunnels, hideOfflineTunnels) {
@@ -299,7 +308,8 @@ private fun TunnelsList(
                     latestCloudflaredVersion = latestCloudflaredVersion,
                     isVersionOutdated = isVersionOutdated,
                     snackbarHostState = snackbarHostState,
-                    enabledProtocols = enabledProtocols
+                    enabledProtocols = enabledProtocols,
+                    onSaveEnabledProtocols = onSaveEnabledProtocols
                 )
             }
         }
@@ -365,7 +375,8 @@ private fun TunnelCard(
     latestCloudflaredVersion: String?,
     isVersionOutdated: (String?, String?) -> Boolean,
     snackbarHostState: SnackbarHostState,
-    enabledProtocols: MutableMap<String, Boolean>
+    enabledProtocols: MutableMap<String, Boolean>,
+    onSaveEnabledProtocols: (Map<String, Boolean>) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
