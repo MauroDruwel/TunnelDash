@@ -1,44 +1,10 @@
-<think>**Assessing Natural Language**
-
-I'm now zeroing in on the "less AI-generated" aspect of the request. The project name "TunnelDash" suggests a fast-paced or technical focus, so I'm thinking about how to reflect that in the language. I'm focusing on conciseness and incorporating more active voice and direct phrasing.
-
-
-**Considering Revisions Now**
-
-I'm now honing in on the "What TunnelDash Gives You" section. The bullet points feel a little stale. I'm aiming for a more direct and benefit-focused style, replacing generic phrases with action-oriented language. I'm also considering rephrasing the benefits to emphasize the user's experience.
-
-
-**Deconstructing and Refining**
-
-I'm presently breaking down the "Cloudflare API Token Setup" section. The current version is too verbose and reads like an instruction manual. I intend to strip away the formality and explain things in a more direct, pragmatic manner, focusing on the practical steps and eliminating unnecessary explanations about "Purpose" and "Permissions."
-
-
-**Refining and Restructuring**
-
-I'm now integrating the analyses to drive revisions. For "What TunnelDash Gives You," I'm thinking of "Key Features" as a more fitting header.  The focus will be on the core functionality, such as automatic port assignment, with clear, concise descriptions of the benefits for the user.  I'm also streamlining the "How it Works" section, potentially merging it with "Port Assignment" for a more direct explanation.
-
-
-**Streamlining the Approach**
-
-I'm now prioritizing the "tone check" phase, considering the use of "we" or a more direct, active voice throughout the text. I'm focusing on the language in each section to eliminate robotic phrasing, especially the "What TunnelDash Gives You" section. I'm eliminating generic words like "seamlessly" and "empower."
-
-
-**Optimizing for Natural Language**
-
-I am now focusing on the specific areas for revision identified in my analysis. I'm prioritizing the header and introductory sections, aiming for a direct, engaging tone. The current drafts are undergoing a critical review to eliminate repetitive phrasing and introduce more concise and impactful language.
-
-
-</think>Here is a version that cuts the fluff, removes the robotic "marketing speak," and reads more like a tool written by a developer for developers.
-
-***
-
 <p align="center">
   <!-- Optional: replace with your own banner -->
   <!-- <img width="1280" alt="TunnelDash Banner" src="https://your.cdn/tunneldash-banner.png" /> -->
 </p>
 
 <h1 align="center">🕳️ TunnelDash</h1>
-<p align="center"><b>A tiny dashboard for your Cloudflare Tunnels.</b></p>
+<p align="center"><b>A tiny dashboard for your Cloudflared Tunnels.</b></p>
 
 <p align="center">
   <a href="#-setup">Setup</a> |
@@ -51,15 +17,15 @@ Stop grepping through config files or memorizing hostnames. TunnelDash connects 
 
 ## 🚀 Why use this?
 
-If you use Cloudflare Tunnels for infrastructure access, you know the pain of typing this out every time:
-`cloudflared access rdp --hostname long-server-name.corp.com --url localhost:50000`
+If you use Cloudflared Tunnels for infrastructure access, you know the pain of typing this out every time:
+`cloudflared access ssh --hostname long-server-name.corp.com --url localhost:50000`
 
 **TunnelDash handles the boilerplate.**
 
 *   **Auto-Discovery:** Reads your tunnel ingress rules to find RDP, SSH, and TCP services.
 *   **Port Management:** Automatically assigns and persists local ports (starting at 50000).
 *   **Command Gen:** One-click copy for connection commands.
-*   **Mobile Ready:** Runs great in Termux for on-the-go server access.
+*   **Cloudflared Ready:** Easy paste into termux for connection
 
 ## 📸 Screenshots
 <!-- <img width="300" alt="TunnelDash Dashboard" src="screenshots/dashboard.png" /> -->
@@ -104,4 +70,4 @@ For those curious about what the app is doing:
 Found a bug? Want to add a feature? PRs are welcome.
 
 ---
-*Built for people who love Cloudflare Tunnels but don't want to remember every cloudflared access command*
+*Built for people who love Cloudflared Tunnels but don't want to remember every cloudflared access command*
