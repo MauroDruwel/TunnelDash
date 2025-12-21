@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="1280" alt="TunnelDash Banner" src="https://github.com/user-attachments/assets/dedf76d4-a803-4c8b-a0d9-100828202fd3" />
+  <img width="300" alt="TunnelDash Banner" src="https://github.com/user-attachments/assets/dedf76d4-a803-4c8b-a0d9-100828202fd3" />
 </p>
 
 <h1 align="center">🕳️ TunnelDash</h1>
