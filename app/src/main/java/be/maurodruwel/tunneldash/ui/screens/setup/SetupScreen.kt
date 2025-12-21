@@ -350,7 +350,7 @@ fun TermuxInstructionsStep(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    "Download Termux from Play Store or F-Droid",
+                    "Download Termux from Play Store",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -666,11 +666,16 @@ private fun ApiTokenStep(
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+                val context = LocalContext.current
                 Text(
-                    text = "See API_TOKEN_SETUP.md for detailed instructions.",
+                    text = "See https://github.com/MauroDruwel/TunnelDash/tree/main?tab=readme-ov-file#%EF%B8%8F-setup for detailed instructions.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    modifier = Modifier.clickable {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MauroDruwel/TunnelDash/tree/main?tab=readme-ov-file#%EF%B8%8F-setup"))
+                        context.startActivity(intent)
+                    }
                 )
             }
         }
@@ -838,43 +843,6 @@ private fun CompleteStep(onFinish: () -> Unit) {
         )
 
         Spacer(modifier = Modifier.height(32.dp))
-
-        // Configuration info card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
-            )
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "📝 Tunnel Configuration",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Add metadata to your tunnels for TunnelDash:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = """• tunneldashPort: { "hostname": port, ... }""",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Service type is auto-detected from your tunnel's ingress rules (e.g., rdp://localhost:3389 → RDP)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                )
-            }
-        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
