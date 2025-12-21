@@ -861,7 +861,7 @@ private fun CompleteStep(onFinish: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = """• tunneldashPort: Port number (e.g., 3389)""",
+                    text = """• tunneldashPort: { "hostname": port, ... }""",
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSecondaryContainer

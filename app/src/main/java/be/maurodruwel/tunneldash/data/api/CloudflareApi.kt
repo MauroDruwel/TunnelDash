@@ -11,6 +11,10 @@ import retrofit2.http.PATCH
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+data class UpdateTunnelRequest(
+    val metadata: Map<String, Any>
+)
+
 interface CloudflareApi {
     /**
      * Get Cloudflare accounts for the authenticated user.
@@ -25,7 +29,7 @@ interface CloudflareApi {
 
     /**
      * List Cloudflare Tunnels for a specific account.
-     * Port information is retrieved from tunnel metadata (tunneldashPort field).
+     * Port information is retrieved from tunnel metadata (tunneldashPort object).
      * 
      * Required Token Permissions: One of:
      * - Cloudflare Tunnel:Read
@@ -68,6 +72,6 @@ interface CloudflareApi {
         @Header("Authorization") auth: String,
         @Path("account_id") accountId: String,
         @Path("tunnel_id") tunnelId: String,
-        @Body metadata: Map<String, Any>
+        @Body request: UpdateTunnelRequest
     ): CloudflareResponse<CloudflareTunnel>
 }

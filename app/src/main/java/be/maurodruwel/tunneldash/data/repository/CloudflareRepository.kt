@@ -2,6 +2,7 @@ package be.maurodruwel.tunneldash.data.repository
 
 import android.util.Log
 import be.maurodruwel.tunneldash.data.api.ApiClient
+import be.maurodruwel.tunneldash.data.api.UpdateTunnelRequest
 import be.maurodruwel.tunneldash.data.model.CloudflareAccount
 import be.maurodruwel.tunneldash.data.model.CloudflareTunnel
 import be.maurodruwel.tunneldash.data.model.TunnelInfo
@@ -10,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 
 class CloudflareRepository {
 
@@ -177,13 +179,14 @@ class CloudflareRepository {
                                 if (tunnel != null) {
                                     // Merge existing metadata with new port assignments
                                     // IMPORTANT: Convert all values to integers to ensure proper JSON serialization
-                                    val updatedMetadata = (tunnel.metadata ?: emptyMap()).toMutableMap()
+                                    val existingTunneldashPort = (tunnel.metadata?.get("tunneldashPort") as? Map<String, Any>) ?: emptyMap()
+                                    val updatedTunneldashPort = existingTunneldashPort.toMutableMap()
                                     newPorts.forEach { (hostname, port) ->
-                                        updatedMetadata[hostname] = port  // Ensure it's stored as Int
+                                        updatedTunneldashPort[hostname] = port  // Ensure it's stored as Int
                                     }
                                     
                                     // Update tunnel metadata via API
-                                    val request = mapOf("metadata" to updatedMetadata)
+                                    val request = UpdateTunnelRequest(metadata = mapOf("tunneldashPort" to updatedTunneldashPort))
                                     val response = api.updateTunnelMetadata(
                                         authHeader(token),
                                         accountId,
@@ -197,6 +200,12 @@ class CloudflareRepository {
                                         val errorMsg = response.errors.firstOrNull()?.message ?: "Unknown error"
                                         Log.e("CloudflareRepository", "❌ Failed to persist metadata for tunnel $tunnelId: $errorMsg")
                                     }
+                                }
+                            } catch (e: retrofit2.HttpException) {
+                                if (e.code() == 403) {
+                                    Log.w("CloudflareRepository", "⚠️ Insufficient permissions to update metadata for tunnel $tunnelId. The API token needs 'Cloudflare Tunnel:Edit' permission. Ports will be auto-assigned but not persisted.")
+                                } else {
+                                    Log.e("CloudflareRepository", "❌ HTTP error persisting metadata for tunnel $tunnelId: ${e.code()} ${e.message()}", e)
                                 }
                             } catch (e: Exception) {
                                 Log.e("CloudflareRepository", "❌ Exception persisting metadata for tunnel $tunnelId", e)
@@ -245,25 +254,46 @@ class CloudflareRepository {
     
     /**
      * Extracts port configuration from tunnel metadata.
-     * Only supports hostname-based keys (e.g., "rdp-irongolem.maurodruwel.be": 50000)
-     * Any other format is ignored.
+     * Supports nested structure: metadata.tunneldashPort.{hostname: port}
+     * Falls back to flat structure for backward compatibility.
      */
     private fun extractPortsFromMetadata(metadata: Map<String, Any>?): PortConfig {
         if (metadata == null) return PortConfig()
         
         val hostnameToPort = mutableMapOf<String, Int>()
         
-        for ((key, value) in metadata) {
-            val portValue = when (value) {
-                is Number -> value.toInt()
-                is String -> value.toIntOrNull()
-                is Double -> value.toInt()
-                else -> null
+        // Check for nested tunneldashPort structure first
+        val tunneldashPortData = metadata["tunneldashPort"] as? Map<String, Any>
+        if (tunneldashPortData != null) {
+            // Nested structure: metadata.tunneldashPort.{hostname: port}
+            for ((key, value) in tunneldashPortData) {
+                if (key is String) {
+                    val portValue = when (value) {
+                        is Number -> value.toInt()
+                        is String -> value.toIntOrNull()
+                        is Double -> value.toInt()
+                        else -> null
+                    }
+                    if (portValue != null) {
+                        hostnameToPort[key.lowercase()] = portValue
+                    }
+                }
             }
-            
-            if (portValue != null) {
-                // Only store hostname keys (ignore any other keys)
-                hostnameToPort[key.lowercase()] = portValue
+        } else {
+            // Fallback to flat structure for backward compatibility
+            for ((key, value) in metadata) {
+                if (key != "tunneldashPort") { // Skip the tunneldashPort key if it exists but isn't a map
+                    val portValue = when (value) {
+                        is Number -> value.toInt()
+                        is String -> value.toIntOrNull()
+                        is Double -> value.toInt()
+                        else -> null
+                    }
+                    
+                    if (portValue != null) {
+                        hostnameToPort[key.lowercase()] = portValue
+                    }
+                }
             }
         }
         
@@ -374,13 +404,14 @@ class CloudflareRepository {
                             
                             if (portMappings.isNotEmpty()) {
                                 // Merge with existing metadata
-                                val updatedMetadata = (tunnelInfo.tunnel.metadata ?: emptyMap()).toMutableMap()
+                                val existingTunneldashPort = (tunnelInfo.tunnel.metadata?.get("tunneldashPort") as? Map<String, Any>) ?: emptyMap()
+                                val updatedTunneldashPort = existingTunneldashPort.toMutableMap()
                                 portMappings.forEach { (hostname, port) ->
-                                    updatedMetadata[hostname] = port  // Ensure it's stored as Int
+                                    updatedTunneldashPort[hostname] = port  // Ensure it's stored as Int
                                 }
                                 
                                 // Update tunnel metadata via API
-                                val request = mapOf("metadata" to updatedMetadata)
+                                val request = UpdateTunnelRequest(metadata = mapOf("tunneldashPort" to updatedTunneldashPort))
                                 val response = api.updateTunnelMetadata(
                                     authHeader(token),
                                     accountId,
@@ -395,6 +426,12 @@ class CloudflareRepository {
                                     val errorMsg = response.errors.firstOrNull()?.message ?: "Unknown error"
                                     Log.e("CloudflareRepository", "❌ Failed to sync metadata for tunnel ${tunnelInfo.tunnel.name}: $errorMsg")
                                 }
+                            }
+                        } catch (e: HttpException) {
+                            if (e.code() == 403) {
+                                Log.w("CloudflareRepository", "⚠️ Insufficient permissions to sync metadata for tunnel ${tunnelInfo.tunnel.name}. The API token needs 'Cloudflare Tunnel:Edit' permission.")
+                            } else {
+                                Log.e("CloudflareRepository", "❌ HTTP error syncing metadata for tunnel ${tunnelInfo.tunnel.name}: ${e.code()} ${e.message()}", e)
                             }
                         } catch (e: Exception) {
                             Log.e("CloudflareRepository", "❌ Exception syncing metadata for tunnel ${tunnelInfo.tunnel.name}", e)

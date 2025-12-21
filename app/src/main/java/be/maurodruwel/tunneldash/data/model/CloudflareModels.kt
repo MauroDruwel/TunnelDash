@@ -37,9 +37,9 @@ data class ResultInfo(
 // See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
 //
 // TunnelDash Configuration in Metadata:
-// - Use hostname as key with port number as value (e.g., "rdp-irongolem.maurodruwel.be": 50000)
+// - Use nested structure: metadata.tunneldashPort.{hostname: port}
 // - Service type is auto-detected from tunnel configuration ingress rules (e.g., rdp://localhost:3389)
-// - Example metadata: { "rdp-irongolem.maurodruwel.be": 50000, "ssh-server1.example.com": 50001 }
+// - Example metadata: { "tunneldashPort": { "rdp-irongolem.maurodruwel.be": 50000, "ssh-server1.example.com": 50001 } }
 @JsonClass(generateAdapter = true)
 data class CloudflareTunnel(
     @Json(name = "id") val id: String,
@@ -52,7 +52,7 @@ data class CloudflareTunnel(
     @Json(name = "conns_inactive_at") val connsInactiveAt: String? = null,
     @Json(name = "created_at") val createdAt: String? = null,
     @Json(name = "deleted_at") val deletedAt: String? = null,
-    @Json(name = "metadata") val metadata: Map<String, Any>? = null, // Store "tunneldashPort" here
+    @Json(name = "metadata") val metadata: Map<String, Any>? = null, // Store tunneldashPort object with hostname mappings
     @Json(name = "remote_config") val remoteConfig: Boolean? = null,
     @Json(name = "tun_type") val tunType: String? = null // "cfd_tunnel"
 )

@@ -482,14 +482,8 @@ private fun TunnelCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    "⚠️ Configure tunneldashPort in metadata",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
             }
+            // Note: Ports are now configured per protocol/hostname in metadata, not as a single tunnel port
             
             // Protocols section
             if (tunnel.protocols.isNotEmpty()) {
@@ -664,7 +658,7 @@ private fun buildCombinedCommands(
                     else -> "tcp"
                 }
                 val hostnameToUse = protocol.hostname ?: tunnel.hostname
-                "cloudflared access $serviceType --hostname $hostnameToUse --url localhost:${tunnel.port ?: 8080}"
+                "cloudflared access $serviceType --hostname $hostnameToUse --url localhost:${protocol.port ?: 8080}"
             } else null
         }
     }.joinToString(" && ")
