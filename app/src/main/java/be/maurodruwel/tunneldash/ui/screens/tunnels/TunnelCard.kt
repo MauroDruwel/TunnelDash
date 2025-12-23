@@ -171,7 +171,7 @@ internal fun TunnelCard(
             // Protocols section
             if (tunnel.protocols.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
-                androidx.compose.material3.Divider()
+                androidx.compose.material3.HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(

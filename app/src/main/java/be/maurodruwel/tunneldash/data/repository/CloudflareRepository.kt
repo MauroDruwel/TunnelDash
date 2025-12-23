@@ -179,6 +179,7 @@ class CloudflareRepository {
                                 if (tunnel != null) {
                                     // Merge existing metadata with new port assignments
                                     // IMPORTANT: Convert all values to integers to ensure proper JSON serialization
+                                    @Suppress("UNCHECKED_CAST")
                                     val existingTunneldashPort = (tunnel.metadata?.get("tunneldashPort") as? Map<String, Any>) ?: emptyMap()
                                     val updatedTunneldashPort = existingTunneldashPort.toMutableMap()
                                     newPorts.forEach { (hostname, port) ->
@@ -263,20 +264,19 @@ class CloudflareRepository {
         val hostnameToPort = mutableMapOf<String, Int>()
         
         // Check for nested tunneldashPort structure first
+        @Suppress("UNCHECKED_CAST")
         val tunneldashPortData = metadata["tunneldashPort"] as? Map<String, Any>
         if (tunneldashPortData != null) {
             // Nested structure: metadata.tunneldashPort.{hostname: port}
             for ((key, value) in tunneldashPortData) {
-                if (key is String) {
-                    val portValue = when (value) {
-                        is Number -> value.toInt()
-                        is String -> value.toIntOrNull()
-                        is Double -> value.toInt()
-                        else -> null
-                    }
-                    if (portValue != null) {
-                        hostnameToPort[key.lowercase()] = portValue
-                    }
+                val portValue = when (value) {
+                    is Number -> value.toInt()
+                    is String -> value.toIntOrNull()
+                    is Double -> value.toInt()
+                    else -> null
+                }
+                if (portValue != null) {
+                    hostnameToPort[key.lowercase()] = portValue
                 }
             }
         } else {
@@ -404,6 +404,7 @@ class CloudflareRepository {
                             
                             if (portMappings.isNotEmpty()) {
                                 // Merge with existing metadata
+                                @Suppress("UNCHECKED_CAST")
                                 val existingTunneldashPort = (tunnelInfo.tunnel.metadata?.get("tunneldashPort") as? Map<String, Any>) ?: emptyMap()
                                 val updatedTunneldashPort = existingTunneldashPort.toMutableMap()
                                 portMappings.forEach { (hostname, port) ->
