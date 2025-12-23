@@ -26,11 +26,11 @@ If you use Cloudflared Tunnels for infrastructure access, you know the pain of t
 *   **Command Gen:** One-click copy for connection commands.
 *   **Cloudflared Ready:** Easy paste into termux for connection
 
-## 📸 Screenshots
+## 📸 Screenshots/>
 
 | Online Tunnels | Outdated Tunnels | Offline Tunnels |
 |---|---|---|
-| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/b116b101-843d-4384-836b-9a1bcc051926" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/5b522241-856e-41a2-8b91-1d6b581744cc" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/a3e2e2b7-98c1-453b-acab-b21a4162d479" /> |
+| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/c433e2a6-3847-43e3-a1d2-083631269bd3" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/83f6328b-0be5-4018-a465-dd1507ca5e08" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/de7d27fb-5525-435f-ade0-4f9f9f6024f8" /> |
 | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/31482d48-2304-40cb-9cd8-5a17376338a8" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/1767e6cd-cb92-437e-8443-c2d77c9b52cc" /> | |
 
 ### Setup Screenshots
