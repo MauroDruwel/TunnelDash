@@ -35,10 +35,18 @@ If you use Cloudflared Tunnels for infrastructure access, you know the pain of t
 
 ### Setup Screenshots
 
-| | | |
-|---|---|---|
-| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/642c6d22-3b80-4e38-b994-501538588ceb" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/4e4c6829-80d6-4d4a-ad3a-d81ff49f38c3" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/0a5223bc-f198-43c7-987c-af1b7b7bcd25" /> |
-| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/19b0f1eb-fe33-4d35-84dd-35b85fadc302" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/e32087fc-1e6a-4df3-ad9e-338add5e388d" />
+<table>
+  <tr>
+    <td><img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/642c6d22-3b80-4e38-b994-501538588ceb" /></td>
+    <td><img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/4e4c6829-80d6-4d4a-ad3a-d81ff49f38c3" /></td>
+    <td><img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/0a5223bc-f198-43c7-987c-af1b7b7bcd25" /></td>
+  </tr>
+  <tr>
+    <td><img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/19b0f1eb-fe33-4d35-84dd-35b85fadc302" /></td>
+    <td><img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/e32087fc-1e6a-4df3-ad9e-338add5e388d" /></td>
+    <td></td> <!-- Empty cell for alignment -->
+  </tr>
+</table>
 
 ## 🛠️ Setup
 
