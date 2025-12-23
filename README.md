@@ -6,12 +6,11 @@
 <p align="center"><b>A tiny dashboard for your Cloudflared Tunnels.</b></p>
 
 <p align="center">
-  <a href="#-setup">Setup</a> |
-  <a href="#-how-it-works">How It Works</a> |
+  <a href="#-screenshots">Screenshots</a> |
+  <a href="#%EF%B8%8F-setup">Setup</a> |
   <a href="#-api-permissions">Permissions</a> |
-  <a href="#-screenshots">Screenshots</a>
+  <a href="#-how-it-works">How It Works</a>
 </p>
-
 Stop grepping through config files or memorizing hostnames. TunnelDash connects to the Cloudflare API, auto-detects your services (RDP, SSH, TCP), assigns them local ports, and generates the `cloudflared access` commands you actually need.
 
 ## 🚀 Why use this?
