@@ -26,7 +26,7 @@ If you use Cloudflared Tunnels for infrastructure access, you know the pain of t
 *   **Command Gen:** One-click copy for connection commands.
 *   **Cloudflared Ready:** Easy paste into termux for connection
 
-## 📸 Screenshots/>
+## 📸 Screenshots
 
 | Online Tunnels | Outdated Tunnels | Offline Tunnels |
 |---|---|---|
