@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="300" alt="TunnelDash Banner" src="https://github.com/user-attachments/assets/dedf76d4-a803-4c8b-a0d9-100828202fd3" />
+  <img width="200" alt="TunnelDash Banner" src="https://github.com/user-attachments/assets/dedf76d4-a803-4c8b-a0d9-100828202fd3" />
 </p>
 
 <h1 align="center">🕳️ TunnelDash</h1>
@@ -28,18 +28,17 @@ If you use Cloudflared Tunnels for infrastructure access, you know the pain of t
 
 ## 📸 Screenshots
 
-| | | |
+| Online Tunnels | Outdated Tunnels | Offline Tunnels |
 |---|---|---|
 | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/b116b101-843d-4384-836b-9a1bcc051926" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/5b522241-856e-41a2-8b91-1d6b581744cc" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/a3e2e2b7-98c1-453b-acab-b21a4162d479" /> |
-| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/e6e6079f-4236-4eda-9182-518c44d3c6e7" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/1767e6cd-cb92-437e-8443-c2d77c9b52cc" /> | |
+| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/31482d48-2304-40cb-9cd8-5a17376338a8" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/1767e6cd-cb92-437e-8443-c2d77c9b52cc" /> | |
 
 ### Setup Screenshots
 
 | | | |
 |---|---|---|
-| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/642c6d22-3b80-4e38-b994-501538588ceb" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/d65675bb-6293-420a-b5d8-f346911d11f7" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/0a5223bc-f198-43c7-987c-af1b7b7bcd25" /> |
-| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/22cbcbe3-1647-4cb1-ae0a-aabf7bb7f353" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/4e4c6829-80d6-4d4a-ad3a-d81ff49f38c3" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/19b0f1eb-fe33-4d35-84dd-35b85fadc302" /> |
-| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/e32087fc-1e6a-4df3-ad9e-338add5e388d" /> | | |
+| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/642c6d22-3b80-4e38-b994-501538588ceb" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/4e4c6829-80d6-4d4a-ad3a-d81ff49f38c3" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/0a5223bc-f198-43c7-987c-af1b7b7bcd25" /> |
+| <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/19b0f1eb-fe33-4d35-84dd-35b85fadc302" /> | <img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/e32087fc-1e6a-4df3-ad9e-338add5e388d" />
 
 ## 🛠️ Setup
 
