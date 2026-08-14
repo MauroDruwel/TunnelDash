@@ -13,26 +13,30 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import be.maurodruwel.tunneldash.R
 
 @Composable
 internal fun DangerZone(onClearData: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
         )
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                "Danger Zone",
+                stringResource(R.string.settings_danger_zone_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.error
@@ -41,7 +45,7 @@ internal fun DangerZone(onClearData: () -> Unit) {
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                "Clear All Data",
+                stringResource(R.string.settings_danger_clear_title),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
@@ -49,7 +53,7 @@ internal fun DangerZone(onClearData: () -> Unit) {
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                "This will remove all your data from the app, including your API token. You will need to go through the setup process again.",
+                stringResource(R.string.settings_danger_clear_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -58,12 +62,14 @@ internal fun DangerZone(onClearData: () -> Unit) {
 
             Button(
                 onClick = onClearData,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error
+                ),
                 modifier = Modifier.align(Alignment.End)
             ) {
-                androidx.compose.material3.Icon(Icons.Default.Delete, contentDescription = null)
+                Icon(Icons.Default.Delete, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Clear Data")
+                Text(stringResource(R.string.settings_clear_data))
             }
         }
     }

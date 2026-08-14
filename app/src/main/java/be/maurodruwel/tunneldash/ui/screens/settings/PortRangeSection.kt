@@ -22,29 +22,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import be.maurodruwel.tunneldash.R
 
 @Composable
 internal fun PortRangeSection(
     portRangeStart: String?,
     onPortRangeStartChange: (String) -> Unit,
     onSyncMetadata: () -> Unit,
-    isLoading: Boolean
+    isSyncing: Boolean
 ) {
     var portInput by remember(portRangeStart) { mutableStateOf(portRangeStart ?: "50000") }
     val hasPortChanged = portInput != (portRangeStart ?: "50000")
 
     Column {
         Text(
-            text = "Port Range Configuration",
+            text = stringResource(R.string.settings_port_range_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Configure the starting port for auto-assignment and sync to Cloudflare",
+            text = stringResource(R.string.settings_port_range_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -52,50 +54,43 @@ internal fun PortRangeSection(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 OutlinedTextField(
                     value = portInput,
-                    onValueChange = { 
-                        portInput = it
-                    },
+                    onValueChange = { portInput = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Port Range Start") },
-                    placeholder = { Text("50000") },
+                    label = { Text(stringResource(R.string.settings_port_range_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_port_range_placeholder)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     supportingText = {
-                        Text(
-                            "Hostnames without metadata will be assigned ports starting from this number",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Text(stringResource(R.string.settings_port_range_supporting))
                     }
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(
-                    onClick = { 
+                    onClick = {
                         val port = portInput.toIntOrNull()
                         if (port != null && port in 1024..65535) {
                             onPortRangeStartChange(portInput)
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = hasPortChanged && (portInput.toIntOrNull()?.let { it in 1024..65535 } ?: false),
-                    colors = if (hasPortChanged) {
-                        ButtonDefaults.buttonColors()
-                    } else {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    enabled = hasPortChanged && (portInput.toIntOrNull()?.let { it in 1024..65535 } ?: false)
                 ) {
-                    Text(if (hasPortChanged) "Save Port Range" else "Port Range Saved")
+                    Text(
+                        stringResource(
+                            if (hasPortChanged) R.string.settings_port_range_save
+                            else R.string.settings_port_range_saved
+                        )
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -103,24 +98,25 @@ internal fun PortRangeSection(
                 Button(
                     onClick = onSyncMetadata,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading,
+                    enabled = !isSyncing,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 ) {
-                    if (isLoading) {
+                    if (isSyncing) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onSecondary
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text("Sync Ports to Cloudflare Metadata")
+                    Text(stringResource(R.string.settings_port_range_sync))
                 }
 
                 Text(
-                    text = "Force sync all port assignments to Cloudflare tunnel metadata. Use this if ports are not persisting across devices.",
+                    text = stringResource(R.string.settings_port_range_sync_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp)

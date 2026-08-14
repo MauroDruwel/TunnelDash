@@ -30,7 +30,8 @@ data class ResultInfo(
     @Json(name = "count") val count: Int? = null,
     @Json(name = "page") val page: Int? = null,
     @Json(name = "per_page") val perPage: Int? = null,
-    @Json(name = "total_count") val totalCount: Int? = null
+    @Json(name = "total_count") val totalCount: Int? = null,
+    @Json(name = "total_pages") val totalPages: Int? = null
 )
 
 // Cloudflared Tunnel Models - based on /accounts/{account_id}/cfd_tunnel API

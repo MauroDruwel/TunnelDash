@@ -1,3 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TunnelDash</string>
+
+    <!-- Navigation -->
+    <string name="nav_tunnels">Tunnels</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Tunnels screen -->
+    <string name="tunnels_title">Your Tunnels</string>
+    <string name="tunnels_copy_all">Copy All</string>
+    <string name="tunnels_refresh">Refresh</string>
+    <string name="tunnels_loading">Loading tunnels…</string>
+    <string name="tunnels_failed_title">Failed to load tunnels</string>
+    <string name="tunnels_retry">Retry</string>
+    <string name="tunnels_empty_title">No tunnels found</string>
+    <string name="tunnels_empty_subtitle">Create a tunnel in your Cloudflare dashboard to get started.</string>
+    <string name="tunnels_last_refreshed">Last refreshed: %1$s</string>
+    <string name="tunnels_copied_all">Copied all commands!</string>
+    <string name="tunnels_no_commands">No commands to copy!</string>
+    <string name="tunnels_copied_command">Copied %1$s command!</string>
+
+    <!-- Time ago -->
+    <string name="time_just_now">Just now</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+
+    <!-- Tunnel card -->
+    <string name="tunnel_status_online">Online</string>
+    <string name="tunnel_status_offline">Offline</string>
+    <string name="tunnel_status_outdated">Outdated version</string>
+    <string name="tunnel_cloudflared_version">Cloudflared: %1$s</string>
+    <string name="tunnel_local_port">Local Port: %1$d</string>
+    <string name="tunnel_protocols">Protocols</string>
+    <string name="tunnel_no_protocols">No protocols configured</string>
+    <string name="tunnel_copy_command">Copy command</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_clear_data_title">Clear All Data?</string>
+    <string name="settings_clear_data_message">All your data will be permanently deleted. This action cannot be undone.</string>
+    <string name="settings_clear_data">Clear Data</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_version_footer">Version %1$s (%2$d)</string>
+
+    <!-- API token section -->
+    <string name="settings_api_token_title">Cloudflare API Token</string>
+    <string name="settings_api_token_label">API Token</string>
+    <string name="settings_account_id_label">Account ID</string>
+    <string name="settings_token_valid">Token verified successfully!</string>
+    <string name="settings_token_invalid">Invalid API token. Please check and try again.</string>
+    <string name="settings_token_verify">Verify Token</string>
+    <string name="settings_token_save_verify">Save and Verify Token</string>
+    <string name="settings_token_verifying">Verifying…</string>
+    <string name="settings_show_token">Show token</string>
+    <string name="settings_hide_token">Hide token</string>
+
+    <!-- Display options section -->
+    <string name="settings_display_title">Display Options</string>
+    <string name="settings_display_subtitle">Customize what information is shown</string>
+    <string name="settings_hide_http">Hide HTTP/HTTPS protocols</string>
+    <string name="settings_hide_http_desc">Filter out HTTP and HTTPS protocols from tunnel cards</string>
+    <string name="settings_hide_ip">Hide IP address info</string>
+    <string name="settings_hide_ip_desc">Hide connection details (colo_name, origin_ip)</string>
+    <string name="settings_hide_offline">Hide offline tunnels</string>
+    <string name="settings_hide_offline_desc">Only show connected and active tunnels</string>
+
+    <!-- Port range section -->
+    <string name="settings_port_range_title">Port Range Configuration</string>
+    <string name="settings_port_range_subtitle">Configure the starting port for auto-assignment and sync to Cloudflare</string>
+    <string name="settings_port_range_label">Port Range Start</string>
+    <string name="settings_port_range_placeholder">50000</string>
+    <string name="settings_port_range_supporting">Hostnames without metadata will be assigned ports starting from this number</string>
+    <string name="settings_port_range_save">Save Port Range</string>
+    <string name="settings_port_range_saved">Port Range Saved</string>
+    <string name="settings_port_range_sync">Sync Ports to Cloudflare Metadata</string>
+    <string name="settings_port_range_sync_hint">Force sync all port assignments to Cloudflare tunnel metadata. Use this if ports are not persisting across devices.</string>
+
+    <!-- Danger zone -->
+    <string name="settings_danger_zone_title">Danger Zone</string>
+    <string name="settings_danger_clear_title">Clear All Data</string>
+    <string name="settings_danger_clear_desc">This will remove all your data from the app, including your API token. You will need to go through the setup process again.</string>
+
+    <!-- Setup screen -->
+    <string name="setup_welcome_title">Welcome</string>
+    <string name="setup_termux_title">Install Termux</string>
+    <string name="setup_port_range_title">Port Range</string>
+    <string name="setup_api_token_title">Connect Cloudflare</string>
+    <string name="setup_complete_title">All Set!</string>
+    <string name="setup_app_name">TunnelDash</string>
+    <string name="setup_welcome_desc">Manage your Cloudflare Tunnels with ease. Generate commands to run in Termux and connect to your services securely.</string>
+    <string name="setup_get_started">Get Started</string>
+    <string name="setup_termux_requirement">This app requires Termux with cloudflared installed to work.</string>
+    <string name="setup_install_termux">Install Termux</string>
+    <string name="setup_play_store_hint">Download Termux from Play Store</string>
+    <string name="setup_open_play_store">Open Play Store</string>
+    <string name="setup_fdroid_tip">Tip: F-Droid version also works great!</string>
+    <string name="setup_install_cloudflared">Install cloudflared</string>
+    <string name="setup_run_command_hint">Open Termux and run this command:</string>
+    <string name="setup_pkg_install">pkg install cloudflared</string>
+    <string name="setup_installed_button">I\'ve Installed Termux &amp; cloudflared</string>
+    <string name="setup_skip">Skip for now</string>
+    <string name="setup_port_range_heading">Configure Port Range</string>
+    <string name="setup_port_range_desc">The app will automatically assign unique ports to each hostname starting from this number. Default is 50000 to minimize conflicts with other services.</string>
+    <string name="setup_port_range_field">Starting Port Number</string>
+    <string name="setup_port_range_bullets">• Default: 50000 (safe high-range port)\n• Each hostname gets a unique port (e.g., rdp-server.example.com:50000)\n• Existing metadata ports are preserved\n• Auto-detection from existing configs\n• Ports are editable in the UI and sync across devices</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_token_desc">Enter your Cloudflare API token to discover your tunnels.</string>
+    <string name="setup_token_permissions">Required Token Permissions:</string>
+    <string name="setup_token_perm_account">• Account Settings: Read</string>
+    <string name="setup_token_perm_tunnel">• Cloudflare Tunnel: Read</string>
+    <string name="setup_token_help_link">See the README for detailed instructions.</string>
+    <string name="setup_token_verify_continue">Verify &amp; Continue</string>
+    <string name="setup_token_verified">Verified!</string>
+    <string name="setup_complete_heading">You\'re All Set!</string>
+    <string name="setup_complete_desc">TunnelDash is ready to help you manage your Cloudflare Tunnels. Generate commands and run them in Termux to connect.</string>
+    <string name="setup_complete_button">Start Using TunnelDash</string>
+    <string name="setup_command_copied">Command copied to clipboard</string>
+
+    <!-- Errors -->
+    <string name="error_token_missing">API token is not configured. Please set it in Settings.</string>
+    <string name="error_account_missing">Account ID is missing. Please reconfigure your API token in Settings.</string>
+    <string name="error_invalid_token">Invalid or expired API token. Please re-enter it in Settings.</string>
+    <string name="error_permissions">The API token lacks the required permissions.</string>
+    <string name="error_network">No network connection. Check your connection and try again.</string>
+    <string name="error_timeout">Request timed out. Try again.</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="error_sync_missing">API token or account ID is missing</string>
+    <string name="error_sync_no_tunnels">No tunnels to sync</string>
 </resources>

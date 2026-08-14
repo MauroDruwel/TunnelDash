@@ -19,7 +19,7 @@ interface CloudflareApi {
     /**
      * Get Cloudflare accounts for the authenticated user.
      * Used to verify API token and retrieve account ID.
-     * 
+     *
      * Required Token Permissions: Account.Account Settings:Read
      */
     @GET("accounts")
@@ -30,27 +30,25 @@ interface CloudflareApi {
     /**
      * List Cloudflare Tunnels for a specific account.
      * Port information is retrieved from tunnel metadata (tunneldashPort object).
-     * 
+     *
      * Required Token Permissions: One of:
      * - Cloudflare Tunnel:Read
      * - Cloudflare One Connector: cloudflared:Read
-     * 
-     * See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
      */
     @GET("accounts/{account_id}/cfd_tunnel")
     suspend fun getTunnels(
         @Header("Authorization") auth: String,
         @Path("account_id") accountId: String,
-        @Query("is_deleted") isDeleted: Boolean = false
+        @Query("is_deleted") isDeleted: Boolean = false,
+        @Query("per_page") perPage: Int = 50,
+        @Query("page") page: Int = 1
     ): CloudflareResponse<List<CloudflareTunnel>>
 
     /**
      * Get configuration for a specific Cloudflare Tunnel.
      * Used to extract service type from ingress rules.
-     * 
+     *
      * Required Token Permissions: Cloudflare Tunnel:Read
-     * 
-     * See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
      */
     @GET("accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations")
     suspend fun getTunnelConfiguration(
@@ -62,10 +60,8 @@ interface CloudflareApi {
     /**
      * Update tunnel metadata.
      * Used to persist auto-assigned ports for hostnames.
-     * 
+     *
      * Required Token Permissions: Cloudflare Tunnel:Edit
-     * 
-     * See: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/
      */
     @PATCH("accounts/{account_id}/cfd_tunnel/{tunnel_id}")
     suspend fun updateTunnelMetadata(

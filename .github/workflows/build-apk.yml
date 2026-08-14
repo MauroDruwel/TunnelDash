@@ -21,12 +21,15 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build Debug APK
-      run: ./gradlew assembleDebug
+    - name: Run unit tests
+      run: ./gradlew testReleaseUnitTest
+
+    - name: Build Release APK
+      run: ./gradlew assembleRelease
 
     - name: Upload APK to Release
       uses: softprops/action-gh-release@v2
       with:
-        files: app/build/outputs/apk/**/*.apk
+        files: app/build/outputs/apk/release/*.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

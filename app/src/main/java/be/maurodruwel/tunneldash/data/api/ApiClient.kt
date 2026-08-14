@@ -20,22 +20,12 @@ object ApiClient {
     private val loggingInterceptor = HttpLoggingInterceptor { message ->
         Log.d(TAG, message)
     }.apply {
-        level = if (BuildConfig.DEBUG) {
-            HttpLoggingInterceptor.Level.BODY
-        } else {
-            HttpLoggingInterceptor.Level.BASIC
-        }
+        // Never log headers: they contain the Authorization Bearer token.
+        level = HttpLoggingInterceptor.Level.BASIC
     }
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(loggingInterceptor)
-        .addInterceptor { chain ->
-            val request = chain.request()
-            Log.d(TAG, "➡️ Request: ${request.method} ${request.url}")
-            val response = chain.proceed(request)
-            Log.d(TAG, "⬅️ Response: ${response.code} from ${request.url}")
-            response
-        }
         .build()
 
     private val cloudflareRetrofit = Retrofit.Builder()
@@ -52,5 +42,4 @@ object ApiClient {
 
     val cloudflareApi: CloudflareApi = cloudflareRetrofit.create(CloudflareApi::class.java)
     val githubApi: GitHubApi = githubRetrofit.create(GitHubApi::class.java)
-
 }

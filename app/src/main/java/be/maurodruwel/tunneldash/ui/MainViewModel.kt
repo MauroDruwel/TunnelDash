@@ -1,20 +1,26 @@
 package be.maurodruwel.tunneldash.ui
 
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import be.maurodruwel.tunneldash.AppContainer
 import be.maurodruwel.tunneldash.data.model.TunnelInfo
 import be.maurodruwel.tunneldash.data.preferences.AppPreferences
 import be.maurodruwel.tunneldash.data.repository.CloudflareRepository
+import be.maurodruwel.tunneldash.data.repository.InvalidTokenException
 import be.maurodruwel.tunneldash.ui.screens.setup.SetupStep
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -41,8 +47,15 @@ class MainViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    // One-shot user-facing messages (snackbars, success toasts)
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     // Tunnels state
     private val _tunnels = MutableStateFlow<List<TunnelInfo>>(emptyList())
@@ -57,9 +70,11 @@ class MainViewModel(
     private val moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()
-    
+
     private val tunnelListType = Types.newParameterizedType(List::class.java, TunnelInfo::class.java)
     private val tunnelListAdapter = moshi.adapter<List<TunnelInfo>>(tunnelListType)
+
+    private var loadJob: Job? = null
 
     // Preferences flows
     val apiToken = preferences.cloudflareApiToken.stateIn(
@@ -90,8 +105,8 @@ class MainViewModel(
         viewModelScope, SharingStarted.Lazily, null
     )
 
-    val enabledProtocolsJson = preferences.enabledProtocolsJson.stateIn(
-        viewModelScope, SharingStarted.Lazily, null
+    val enabledProtocols = preferences.enabledProtocols.stateIn(
+        viewModelScope, SharingStarted.Lazily, emptyMap()
     )
 
     val portRangeStart = preferences.portRangeStart.stateIn(
@@ -99,53 +114,35 @@ class MainViewModel(
     )
 
     init {
-        // Initialize the app state
         viewModelScope.launch {
-            // Wait for preferences to load
             val setupComplete = preferences.firstSetupComplete.first()
             _isInitialized.value = true
-            
-            // If setup is complete, load cached tunnels and auto-refresh
+
             if (setupComplete) {
                 loadCachedTunnels()
-                loadTunnels() // Auto-refresh in background
-                fetchLatestCloudflaredVersion() // Fetch latest version in background
+                loadTunnels()
+                fetchLatestCloudflaredVersion()
             }
         }
     }
 
     private fun fetchLatestCloudflaredVersion() {
         viewModelScope.launch {
-            val result = cloudflareRepository.getLatestCloudflaredVersion()
-            result.fold(
-                onSuccess = { version ->
-                    preferences.setLatestCloudflaredVersion(version)
-                },
-                onFailure = { e ->
-                    Log.e("MainViewModel", "Failed to fetch latest cloudflared version", e)
-                }
-            )
+            cloudflareRepository.getLatestCloudflaredVersion()
+                .onSuccess { preferences.setLatestCloudflaredVersion(it) }
         }
     }
 
     private suspend fun loadCachedTunnels() {
         try {
-            val cachedJson = preferences.cachedTunnelsJson.first()
-            val lastRefresh = preferences.lastRefreshTimestamp.first()
-            
-            if (cachedJson != null) {
-                val cachedTunnels = tunnelListAdapter.fromJson(cachedJson)
-                if (cachedTunnels != null) {
-                    _tunnels.value = cachedTunnels
-                    Log.d("MainViewModel", "Loaded ${cachedTunnels.size} cached tunnels")
-                }
+            val cachedJson = preferences.cachedTunnelsJson.first() ?: return
+            val cachedTunnels = tunnelListAdapter.fromJson(cachedJson)
+            if (cachedTunnels != null) {
+                _tunnels.value = cachedTunnels
             }
-            
-            if (lastRefresh != null) {
-                _lastRefreshTime.value = lastRefresh
-            }
+            preferences.lastRefreshTimestamp.first()?.let { _lastRefreshTime.value = it }
         } catch (e: Exception) {
-            Log.e("MainViewModel", "Error loading cached tunnels", e)
+            // Corrupt cache is non-fatal: fresh data replaces it on load.
         }
     }
 
@@ -156,9 +153,8 @@ class MainViewModel(
             val now = System.currentTimeMillis()
             preferences.setLastRefreshTimestamp(now)
             _lastRefreshTime.value = now
-            Log.d("MainViewModel", "Cached ${tunnels.size} tunnels")
         } catch (e: Exception) {
-            Log.e("MainViewModel", "Error caching tunnels", e)
+            // Cache write failures are non-fatal.
         }
     }
 
@@ -183,24 +179,15 @@ class MainViewModel(
             _error.value = null
             _tokenVerified.value = false
 
-            // Verify token by trying to get accounts
-            val result = cloudflareRepository.getAccounts(token)
-
-            result.fold(
-                onSuccess = { accounts ->
+            cloudflareRepository.getAccounts(token)
+                .onSuccess { accounts ->
                     preferences.setCloudflareApiToken(token)
-                    if (accounts.isNotEmpty()) {
-                        preferences.setSelectedAccountId(accounts.first().id)
-                    }
+                    accounts.firstOrNull()?.let { preferences.setSelectedAccountId(it.id) }
                     _tokenVerified.value = true
-                    // Brief delay to show success message before moving to next step
-                    kotlinx.coroutines.delay(800)
+                    delay(800)
                     _setupStep.value = SetupStep.COMPLETE
-                },
-                onFailure = { e ->
-                    _error.value = e.message ?: "Invalid API token"
                 }
-            )
+                .onFailure { _error.value = it.userMessage() }
 
             _isLoading.value = false
         }
@@ -209,47 +196,38 @@ class MainViewModel(
     fun completeSetup() {
         viewModelScope.launch {
             preferences.setFirstSetupComplete(true)
-            // Trigger initial tunnel load after setup completes
             loadTunnels()
             fetchLatestCloudflaredVersion()
         }
     }
 
-    // Tunnel functions
     fun loadTunnels() {
-        viewModelScope.launch {
-            // Read directly from DataStore to ensure we have the latest value
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val token = preferences.cloudflareApiToken.first()
             val accountId = preferences.selectedAccountId.first()
             val portRangeStart = preferences.portRangeStart.first()
-            
-            Log.d("MainViewModel", "loadTunnels() called - Token: ${if (token != null) "present" else "missing"}, AccountId: ${if (accountId != null) accountId else "missing"}, PortRangeStart: $portRangeStart")
-            
-            if (token == null) {
-                _error.value = "API token is not configured. Please set it in Settings."
-                return@launch
-            }
-            
-            if (accountId == null) {
-                _error.value = "Account ID is missing. Please reconfigure your API token in Settings."
-                return@launch
+
+            when {
+                token == null -> {
+                    _error.value = "API token is not configured. Please set it in Settings."
+                    return@launch
+                }
+                accountId == null -> {
+                    _error.value = "Account ID is missing. Please reconfigure your API token in Settings."
+                    return@launch
+                }
             }
 
             _isLoading.value = true
             _error.value = null
 
-            val result = cloudflareRepository.discoverTunnelEndpoints(token, accountId, portRangeStart)
-
-            result.fold(
-                onSuccess = { tunnelList ->
+            cloudflareRepository.discoverTunnelEndpoints(token, accountId, portRangeStart)
+                .onSuccess { tunnelList ->
                     _tunnels.value = tunnelList
-                    // Cache the tunnels for next app open
                     saveTunnelsToCache(tunnelList)
-                },
-                onFailure = { e ->
-                    _error.value = e.message ?: "Failed to load tunnels"
                 }
-            )
+                .onFailure { _error.value = it.userMessage() }
 
             _isLoading.value = false
         }
@@ -274,21 +252,18 @@ class MainViewModel(
             _error.value = null
             _isTokenValid.value = null
 
-            val result = cloudflareRepository.getAccounts(token)
-
-            result.fold(
-                onSuccess = { accounts ->
+            cloudflareRepository.getAccounts(token)
+                .onSuccess { accounts ->
                     _isTokenValid.value = true
                     preferences.setCloudflareApiToken(token)
-                    if (accounts.isNotEmpty()) {
-                        preferences.setSelectedAccountId(accounts.first().id)
-                    }
-                },
-                onFailure = { e ->
-                    _error.value = e.message ?: "Invalid API token"
+                    accounts.firstOrNull()?.let { preferences.setSelectedAccountId(it.id) }
+                    _messages.tryEmit("Token verified successfully")
+                }
+                .onFailure {
+                    _error.value = it.userMessage()
                     _isTokenValid.value = false
                 }
-            )
+
             _isLoading.value = false
         }
     }
@@ -311,34 +286,20 @@ class MainViewModel(
 
     // Filter preference setters
     fun setHideHttpProtocols(hide: Boolean) {
-        viewModelScope.launch {
-            preferences.setHideHttpProtocols(hide)
-        }
+        viewModelScope.launch { preferences.setHideHttpProtocols(hide) }
     }
 
     fun setHideIpInfo(hide: Boolean) {
-        viewModelScope.launch {
-            preferences.setHideIpInfo(hide)
-        }
+        viewModelScope.launch { preferences.setHideIpInfo(hide) }
     }
 
     fun setHideOfflineTunnels(hide: Boolean) {
-        viewModelScope.launch {
-            preferences.setHideOfflineTunnels(hide)
-        }
+        viewModelScope.launch { preferences.setHideOfflineTunnels(hide) }
     }
 
-    fun saveEnabledProtocols(enabledProtocols: Map<String, Boolean>) {
+    fun setProtocolEnabled(key: String, enabled: Boolean) {
         viewModelScope.launch {
-            try {
-                val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
-                val type = Types.newParameterizedType(Map::class.java, String::class.java, Boolean::class.javaObjectType)
-                val adapter = moshi.adapter<Map<String, Boolean>>(type)
-                val json = adapter.toJson(enabledProtocols)
-                preferences.setEnabledProtocolsJson(json)
-            } catch (e: Exception) {
-                Log.e("MainViewModel", "Error saving enabled protocols", e)
-            }
+            preferences.setEnabledProtocols(enabledProtocols.value + (key to enabled))
         }
     }
 
@@ -348,43 +309,36 @@ class MainViewModel(
         }
     }
 
-    /**
-     * Manually sync all current port assignments to Cloudflare metadata.
-     * This forces an update of all hostname->port mappings to the tunnel metadata.
-     */
     fun syncPortsToMetadata() {
         viewModelScope.launch {
             val token = preferences.cloudflareApiToken.first()
             val accountId = preferences.selectedAccountId.first()
-            
-            if (token == null || accountId == null) {
-                _error.value = "API token or account ID is missing"
-                return@launch
-            }
-            
-            val currentTunnels = _tunnels.value
-            if (currentTunnels.isEmpty()) {
-                _error.value = "No tunnels to sync"
-                return@launch
-            }
-            
-            _isLoading.value = true
-            _error.value = null
-            
-            val result = cloudflareRepository.syncPortsToMetadata(token, accountId, currentTunnels)
-            
-            result.fold(
-                onSuccess = { updatedCount ->
-                    _error.value = "✅ Successfully synced $updatedCount tunnel(s)"
-                    // Reload tunnels to get the updated metadata
-                    loadTunnels()
-                },
-                onFailure = { e ->
-                    _error.value = "Failed to sync metadata: ${e.message}"
+
+            when {
+                token == null || accountId == null -> {
+                    _error.value = "API token or account ID is missing"
+                    return@launch
                 }
-            )
-            
-            _isLoading.value = false
+                _tunnels.value.isEmpty() -> {
+                    _error.value = "No tunnels to sync"
+                    return@launch
+                }
+            }
+
+            _isSyncing.value = true
+            _error.value = null
+
+            cloudflareRepository.syncPortsToMetadata(token, accountId, _tunnels.value)
+                .onSuccess { updatedCount ->
+                    _messages.tryEmit("Successfully synced $updatedCount tunnel(s)")
+                    // Reload to surface the updated metadata.
+                    _isSyncing.value = false
+                    loadTunnels()
+                    return@onSuccess
+                }
+                .onFailure { _error.value = it.userMessage() }
+
+            _isSyncing.value = false
         }
     }
 
@@ -395,13 +349,18 @@ class MainViewModel(
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val preferences = AppPreferences(context)
-            val cloudflareRepository = CloudflareRepository()
-
             return MainViewModel(
-                preferences = preferences,
-                cloudflareRepository = cloudflareRepository
+                preferences = AppContainer.getPreferences(context),
+                cloudflareRepository = AppContainer.getCloudflareRepository()
             ) as T
         }
     }
+}
+
+private fun Throwable.userMessage(): String = when (this) {
+    is InvalidTokenException -> "Invalid or expired API token. Please re-enter it in Settings."
+    is be.maurodruwel.tunneldash.data.repository.CloudflareApiException -> message ?: "Cloudflare API error"
+    is java.net.UnknownHostException -> "No network connection. Check your connection and try again."
+    is java.net.SocketTimeoutException -> "Request timed out. Try again."
+    else -> message ?: "Something went wrong"
 }

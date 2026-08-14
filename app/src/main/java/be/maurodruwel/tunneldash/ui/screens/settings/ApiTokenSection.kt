@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,12 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import be.maurodruwel.tunneldash.ui.theme.SuccessGreen
+import be.maurodruwel.tunneldash.R
 
 @Composable
 internal fun ApiTokenSection(
@@ -58,13 +60,14 @@ internal fun ApiTokenSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                "Cloudflare API Token",
+                stringResource(R.string.settings_api_token_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -78,10 +81,14 @@ internal fun ApiTokenSection(
                     onApiTokenInputChanged()
                     clearError()
                 },
-                label = { Text("API Token") },
+                label = { Text(stringResource(R.string.settings_api_token_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                visualTransformation = if (showToken) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -92,14 +99,16 @@ internal fun ApiTokenSection(
                         ) {
                             Icon(
                                 Icons.Default.CheckCircle,
-                                contentDescription = "Token is valid",
-                                tint = SuccessGreen
+                                contentDescription = stringResource(R.string.settings_token_valid),
+                                tint = MaterialTheme.colorScheme.tertiary
                             )
                         }
                         IconButton(onClick = { showToken = !showToken }) {
                             Icon(
                                 if (showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (showToken) "Hide token" else "Show token"
+                                contentDescription = stringResource(
+                                    if (showToken) R.string.settings_hide_token else R.string.settings_show_token
+                                )
                             )
                         }
                     }
@@ -113,7 +122,7 @@ internal fun ApiTokenSection(
                 exit = fadeOut()
             ) {
                 Text(
-                    text = error ?: "Invalid API token. Please check and try again.",
+                    text = error ?: stringResource(R.string.settings_token_invalid),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp)
@@ -126,25 +135,24 @@ internal fun ApiTokenSection(
                 exit = fadeOut()
             ) {
                 Text(
-                    text = "Token verified successfully!",
-                    color = SuccessGreen,
+                    text = stringResource(R.string.settings_token_valid),
+                    color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp)
                 )
             }
 
-            // Show account ID if available (read-only)
             if (!accountId.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedTextField(
                     value = accountId,
-                    onValueChange = {},  // Read-only
-                    label = { Text("Account ID") },
+                    onValueChange = {},
+                    label = { Text(stringResource(R.string.settings_account_id_label)) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = false,
                     singleLine = true,
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    colors = OutlinedTextFieldDefaults.colors(
                         disabledTextColor = MaterialTheme.colorScheme.onSurface,
                         disabledBorderColor = MaterialTheme.colorScheme.outline,
                         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -156,7 +164,7 @@ internal fun ApiTokenSection(
 
             Button(
                 onClick = { onVerifyApiToken(token) },
-                enabled = !isLoading && token.isNotBlank(),  // Always enabled if token is not blank
+                enabled = !isLoading && token.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (isLoading) {
@@ -166,12 +174,16 @@ internal fun ApiTokenSection(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Verifying...")
+                    Text(stringResource(R.string.settings_token_verifying))
                 } else {
                     Icon(Icons.Default.Key, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    // Show different text based on whether token has changed
-                    Text(if (hasTokenChanged) "Save and Verify Token" else "Verify Token")
+                    Text(
+                        stringResource(
+                            if (hasTokenChanged) R.string.settings_token_save_verify
+                            else R.string.settings_token_verify
+                        )
+                    )
                 }
             }
         }

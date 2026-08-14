@@ -1,7 +1,5 @@
 package be.maurodruwel.tunneldash.ui.screens.tunnels
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dns
@@ -29,9 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,23 +34,23 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import be.maurodruwel.tunneldash.data.model.Protocol
+import be.maurodruwel.tunneldash.R
 import be.maurodruwel.tunneldash.data.model.TunnelInfo
 import kotlinx.coroutines.launch
 
@@ -70,64 +65,39 @@ fun TunnelsScreen(
     hideIpInfo: Boolean,
     hideOfflineTunnels: Boolean,
     latestCloudflaredVersion: String?,
-    enabledProtocolsJson: String?,
+    enabledProtocols: Map<String, Boolean>,
     isVersionOutdated: (String?, String?) -> Boolean,
     onRefresh: () -> Unit,
-    onSaveEnabledProtocols: (Map<String, Boolean>) -> Unit,
-    contentPadding: PaddingValues = PaddingValues()
+    onSetProtocolEnabled: (String, Boolean) -> Unit,
+    snackbarHostState: SnackbarHostState
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    
-    // Track enabled protocols: Map<"tunnelId_protocolName", Boolean>
-    val enabledProtocols = remember { mutableStateMapOf<String, Boolean>() }
-    
-    // Load saved enabled protocols on first composition
-    androidx.compose.runtime.LaunchedEffect(enabledProtocolsJson) {
-        if (enabledProtocolsJson != null && enabledProtocols.isEmpty()) {
-            try {
-                val moshi = com.squareup.moshi.Moshi.Builder()
-                    .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
-                    .build()
-                val type = com.squareup.moshi.Types.newParameterizedType(
-                    Map::class.java, 
-                    String::class.java, 
-                    Boolean::class.javaObjectType
-                )
-                val adapter = moshi.adapter<Map<String, Boolean>>(type)
-                val savedProtocols = adapter.fromJson(enabledProtocolsJson)
-                if (savedProtocols != null) {
-                    enabledProtocols.putAll(savedProtocols)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("TunnelsScreen", "Error loading enabled protocols", e)
-            }
-        }
-    }
+    val copiedAllMessage = stringResource(R.string.tunnels_copied_all)
+    val noCommandsMessage = stringResource(R.string.tunnels_no_commands)
+
+    val anyProtocolEnabled = remember(enabledProtocols) { enabledProtocols.values.any { it } }
 
     Scaffold(
-        modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
+        modifier = Modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Your Tunnels") },
+                title = { Text(stringResource(R.string.tunnels_title)) },
                 actions = {
-                    // Copy all enabled commands button
-                    if (tunnels.isNotEmpty() && enabledProtocols.values.any { it }) {
+                    if (tunnels.isNotEmpty() && anyProtocolEnabled) {
                         IconButton(onClick = {
                             val commands = buildCombinedCommands(tunnels, enabledProtocols)
                             if (commands.isNotBlank()) {
                                 copyToClipboard(context, commands)
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("Copied all commands!")
-                                }
+                                scope.launch { snackbarHostState.showSnackbar(copiedAllMessage) }
                             } else {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("No commands to copy!")
-                                }
+                                scope.launch { snackbarHostState.showSnackbar(noCommandsMessage) }
                             }
                         }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy All")
+                            Icon(
+                                Icons.Default.ContentCopy,
+                                contentDescription = stringResource(R.string.tunnels_copy_all)
+                            )
                         }
                     }
                     IconButton(onClick = onRefresh, enabled = !isLoading) {
@@ -137,7 +107,10 @@ fun TunnelsScreen(
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.tunnels_refresh)
+                            )
                         }
                     }
                 }
@@ -145,36 +118,40 @@ fun TunnelsScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
-        Box(
+        PullToRefreshBox(
+            isRefreshing = isLoading,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            when {
-                isLoading && tunnels.isEmpty() -> LoadingState()
-                error != null && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
-                tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
-                else -> TunnelsList(
-                    tunnels,
-                    lastRefreshTime,
-                    hideHttpProtocols,
-                    hideIpInfo,
-                    hideOfflineTunnels,
-                    latestCloudflaredVersion,
-                    isVersionOutdated,
-                    snackbarHostState,
-                    enabledProtocols,
-                    onSaveEnabledProtocols,
-                )
-            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    isLoading && tunnels.isEmpty() -> LoadingState()
+                    error != null && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
+                    tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
+                    else -> TunnelsList(
+                        tunnels = tunnels,
+                        lastRefreshTime = lastRefreshTime,
+                        hideHttpProtocols = hideHttpProtocols,
+                        hideIpInfo = hideIpInfo,
+                        hideOfflineTunnels = hideOfflineTunnels,
+                        latestCloudflaredVersion = latestCloudflaredVersion,
+                        isVersionOutdated = isVersionOutdated,
+                        snackbarHostState = snackbarHostState,
+                        enabledProtocols = enabledProtocols,
+                        onSetProtocolEnabled = onSetProtocolEnabled
+                    )
+                }
 
-            AnimatedVisibility(
-                visible = error != null && tunnels.isNotEmpty(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp)
-            ) {
-                ErrorCard(error = error)
+                AnimatedVisibility(
+                    visible = error != null && tunnels.isNotEmpty(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp)
+                ) {
+                    ErrorCard(error = error)
+                }
             }
         }
     }
@@ -189,7 +166,7 @@ private fun LoadingState() {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Loading tunnels...", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.tunnels_loading), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -211,7 +188,7 @@ private fun ErrorState(error: String, onRetry: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                "Failed to load tunnels",
+                stringResource(R.string.tunnels_failed_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -225,7 +202,7 @@ private fun ErrorState(error: String, onRetry: () -> Unit) {
             Button(onClick = onRetry) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Retry")
+                Text(stringResource(R.string.tunnels_retry))
             }
         }
     }
@@ -248,13 +225,13 @@ private fun EmptyState(onRefresh: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                "No tunnels found",
+                stringResource(R.string.tunnels_empty_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Create a tunnel in your Cloudflare dashboard to get started.",
+                stringResource(R.string.tunnels_empty_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -262,7 +239,7 @@ private fun EmptyState(onRefresh: () -> Unit) {
             OutlinedButton(onClick = onRefresh) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Refresh")
+                Text(stringResource(R.string.tunnels_refresh))
             }
         }
     }
@@ -278,10 +255,9 @@ private fun TunnelsList(
     latestCloudflaredVersion: String?,
     isVersionOutdated: (String?, String?) -> Boolean,
     snackbarHostState: SnackbarHostState,
-    enabledProtocols: MutableMap<String, Boolean>,
-    onSaveEnabledProtocols: (Map<String, Boolean>) -> Unit
+    enabledProtocols: Map<String, Boolean>,
+    onSetProtocolEnabled: (String, Boolean) -> Unit
 ) {
-    // Filter tunnels based on settings
     val filteredTunnels = remember(tunnels, hideOfflineTunnels) {
         if (hideOfflineTunnels) {
             tunnels.filter { it.isConnected }
@@ -296,25 +272,18 @@ private fun TunnelsList(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(filteredTunnels, key = { it.tunnel.id }) { tunnel ->
-            androidx.compose.animation.AnimatedVisibility(
-                visible = true,
-                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.95f),
-                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut()
-            ) {
-                TunnelCard(
-                    tunnel = tunnel,
-                    hideHttpProtocols = hideHttpProtocols,
-                    hideIpInfo = hideIpInfo,
-                    latestCloudflaredVersion = latestCloudflaredVersion,
-                    isVersionOutdated = isVersionOutdated,
-                    snackbarHostState = snackbarHostState,
-                    enabledProtocols = enabledProtocols,
-                    onSaveEnabledProtocols = onSaveEnabledProtocols
-                )
-            }
+            TunnelCard(
+                tunnel = tunnel,
+                hideHttpProtocols = hideHttpProtocols,
+                hideIpInfo = hideIpInfo,
+                latestCloudflaredVersion = latestCloudflaredVersion,
+                isVersionOutdated = isVersionOutdated,
+                snackbarHostState = snackbarHostState,
+                enabledProtocols = enabledProtocols,
+                onSetProtocolEnabled = onSetProtocolEnabled
+            )
         }
-        
-        // Last refresh timestamp at bottom
+
         if (lastRefreshTime != null) {
             item {
                 LastRefreshIndicator(lastRefreshTime)
@@ -325,18 +294,38 @@ private fun TunnelsList(
 
 @Composable
 private fun LastRefreshIndicator(lastRefreshTime: Long) {
-    val currentTime = remember { mutableStateOf(System.currentTimeMillis()) }
-    
-    // Update current time every minute
+    var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
+
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
-            kotlinx.coroutines.delay(60000) // Update every minute
-            currentTime.value = System.currentTimeMillis()
+            kotlinx.coroutines.delay(60_000)
+            currentTime = System.currentTimeMillis()
         }
     }
-    
-    val timeAgo = getTimeAgo(lastRefreshTime, currentTime.value)
-    
+
+    val timeAgo = remember(lastRefreshTime, currentTime) {
+        computeTimeAgo(lastRefreshTime, currentTime)
+    }
+
+    val timeAgoText = when {
+        timeAgo.days > 0 -> pluralStringResource(
+            R.plurals.time_days_ago,
+            timeAgo.days.toInt(),
+            timeAgo.days
+        )
+        timeAgo.hours > 0 -> pluralStringResource(
+            R.plurals.time_hours_ago,
+            timeAgo.hours.toInt(),
+            timeAgo.hours
+        )
+        timeAgo.minutes > 0 -> pluralStringResource(
+            R.plurals.time_minutes_ago,
+            timeAgo.minutes.toInt(),
+            timeAgo.minutes
+        )
+        else -> stringResource(R.string.time_just_now)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -344,26 +333,23 @@ private fun LastRefreshIndicator(lastRefreshTime: Long) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "Last refreshed: $timeAgo",
+            text = stringResource(R.string.tunnels_last_refreshed, timeAgoText),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
-private fun getTimeAgo(timestamp: Long, currentTime: Long): String {
+private data class TimeAgo(val days: Long, val hours: Long, val minutes: Long)
+
+private fun computeTimeAgo(timestamp: Long, currentTime: Long): TimeAgo {
     val diff = currentTime - timestamp
-    val seconds = diff / 1000
-    val minutes = seconds / 60
-    val hours = minutes / 60
-    val days = hours / 24
-    
-    return when {
-        days > 0 -> "$days day${if (days > 1) "s" else ""} ago"
-        hours > 0 -> "$hours hour${if (hours > 1) "s" else ""} ago"
-        minutes > 0 -> "$minutes minute${if (minutes > 1) "s" else ""} ago"
-        else -> "Just now"
-    }
+    val minutes = diff / 60_000
+    return TimeAgo(
+        days = minutes / (60 * 24),
+        hours = (minutes / 60) % 24,
+        minutes = minutes % 60
+    )
 }
 
 private fun buildCombinedCommands(
@@ -374,13 +360,7 @@ private fun buildCombinedCommands(
         tunnel.protocols.mapNotNull { protocol ->
             val key = "${tunnel.tunnel.id}_${protocol.hostname}_${protocol.serviceUrl}"
             if (enabledProtocols.getOrDefault(key, false)) {
-                val serviceType = when (protocol.name.lowercase()) {
-                    "rdp" -> "rdp"
-                    "ssh" -> "ssh"
-                    else -> "tcp"
-                }
-                val hostnameToUse = protocol.hostname ?: tunnel.hostname
-                "cloudflared access $serviceType --hostname $hostnameToUse --url localhost:${protocol.port ?: 8080}"
+                buildCloudflaredCommand(tunnel, protocol)
             } else null
         }
     }.joinToString(" && ")

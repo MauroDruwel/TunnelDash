@@ -14,8 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import be.maurodruwel.tunneldash.R
 
 @Composable
 internal fun DisplayOptionsSection(
@@ -28,13 +30,13 @@ internal fun DisplayOptionsSection(
 ) {
     Column {
         Text(
-            text = "Display Options",
+            text = stringResource(R.string.settings_display_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Customize what information is shown",
+            text = stringResource(R.string.settings_display_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -42,14 +44,15 @@ internal fun DisplayOptionsSection(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 SettingToggleRow(
-                    title = "Hide HTTP/HTTPS protocols",
-                    description = "Filter out HTTP and HTTPS protocols from tunnel cards",
+                    title = stringResource(R.string.settings_hide_http),
+                    description = stringResource(R.string.settings_hide_http_desc),
                     checked = hideHttpProtocols,
                     onCheckedChange = onHideHttpProtocolsChange
                 )
@@ -57,8 +60,8 @@ internal fun DisplayOptionsSection(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 SettingToggleRow(
-                    title = "Hide IP address info",
-                    description = "Hide connection details (colo_name, origin_ip)",
+                    title = stringResource(R.string.settings_hide_ip),
+                    description = stringResource(R.string.settings_hide_ip_desc),
                     checked = hideIpInfo,
                     onCheckedChange = onHideIpInfoChange
                 )
@@ -66,8 +69,8 @@ internal fun DisplayOptionsSection(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 SettingToggleRow(
-                    title = "Hide offline tunnels",
-                    description = "Only show connected and active tunnels",
+                    title = stringResource(R.string.settings_hide_offline),
+                    description = stringResource(R.string.settings_hide_offline_desc),
                     checked = hideOfflineTunnels,
                     onCheckedChange = onHideOfflineTunnelsChange
                 )
@@ -100,7 +103,7 @@ private fun SettingToggleRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        androidx.compose.material3.Switch(
+        Switch(
             checked = checked,
             onCheckedChange = onCheckedChange
         )

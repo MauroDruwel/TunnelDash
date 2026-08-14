@@ -2,30 +2,25 @@ package be.maurodruwel.tunneldash.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Cloudflare inspired colors
-val CloudflareOrange = Color(0xFFF6821F)
-val CloudflareOrangeLight = Color(0xFFFFAB57)
-val CloudflareOrangeDark = Color(0xFFD65F00)
+// Cloudflare-inspired brand palette (fallback when dynamic color is unavailable)
+val BrandOrange = Color(0xFFF6821F)
+val BrandOrangeLight = Color(0xFFFFAB57)
+val BrandOrangeDark = Color(0xFFD65F00)
 
-val CloudflareDark = Color(0xFF1B1B1F)
-val CloudflareGray = Color(0xFF404042)
+val BrandOnOrange = Color(0xFFFFFFFF)
+val BrandOrangeContainer = Color(0xFFFFDBC2)
+val BrandOnOrangeContainer = Color(0xFF3A1B00)
 
-// Light theme colors
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// Neutral surfaces for the dark scheme
+val DarkBackground = Color(0xFF121212)
+val DarkSurface = Color(0xFF1E1E1E)
+val DarkSurfaceVariant = Color(0xFF2A2A2C)
+val LightBackground = Color(0xFFFBF8F4)
+val LightSurface = Color(0xFFFFF8F3)
 
-// Dark theme colors
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
-
-// Custom app colors
-val TunnelConnected = Color(0xFF4CAF50)
-val TunnelActive = Color(0xFFF6821F)
-val TunnelInactive = Color(0xFF9E9E9E)
-
-// Success colors (green tint based on Cloudflare orange style)
-val SuccessGreen = Color(0xFF4CAF50)
-val SuccessGreenLight = Color(0xFFC8E6C9)
-val SuccessGreenDark = Color(0xFF388E3C)
+// Status colors (theme-agnostic; used via tonal containers in the UI)
+val OnlineGreen = Color(0xFF2E7D32)
+val OnlineGreenContainer = Color(0xFFA5D6A7)
+val OfflineRed = Color(0xFFC62828)
+val OfflineRedContainer = Color(0xFFEF9A9A)
+val WarningAmber = Color(0xFFF57F17)
