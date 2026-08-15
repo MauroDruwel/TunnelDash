@@ -360,7 +360,7 @@ class MainViewModel(
 private fun Throwable.userMessage(): String = when (this) {
     is InvalidTokenException -> "Invalid or expired API token. Please re-enter it in Settings."
     is be.maurodruwel.tunneldash.data.repository.CloudflareApiException -> message ?: "Cloudflare API error"
-    is java.net.UnknownHostException -> "No network connection. Check your connection and try again."
+    is java.net.UnknownHostException, is java.net.ConnectException -> "No network connection. Check your connection and try again."
     is java.net.SocketTimeoutException -> "Request timed out. Try again."
     else -> message ?: "Something went wrong"
 }
