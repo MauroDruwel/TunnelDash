@@ -22,7 +22,7 @@ jobs:
       run: chmod +x gradlew
 
     - name: Run unit tests
-      run: ./gradlew testReleaseUnitTest
+      run: ./gradlew testDebugUnitTest
 
     - name: Build Release APK
       run: ./gradlew assembleRelease
