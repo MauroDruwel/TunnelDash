@@ -29,6 +29,7 @@ jobs:
       run: ./gradlew assembleRelease
 
     - name: Upload APK to Release
+      if: github.event_name == 'release'
       uses: softprops/action-gh-release@v2
       with:
         files: app/build/outputs/apk/release/*.apk
