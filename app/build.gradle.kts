@@ -1,8 +1,26 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+/**
+ * Release signing: reads from local keystore.properties (gitignored) or,
+ * on CI, from the KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+ * environment variables.
+ */
+fun loadReleaseSigning(): Properties {
+    val props = Properties()
+    val keystoreFile = rootProject.file("keystore.properties")
+    if (keystoreFile.exists()) {
+        keystoreFile.inputStream().use { props.load(it) }
+    }
+    System.getenv("KEYSTORE_PASSWORD")?.let { props["storePassword"] = it }
+    System.getenv("KEY_PASSWORD")?.let { props["keyPassword"] = it }
+    System.getenv("KEY_ALIAS")?.let { props["keyAlias"] = it }
+    return props
 }
 
 android {
@@ -21,6 +39,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val signingProps = loadReleaseSigning()
+    val hasSigningConfig = signingProps.getProperty("storePassword") != null &&
+        signingProps.getProperty("keyAlias") != null
+
+    signingConfigs {
+        if (hasSigningConfig) {
+            create("release") {
+                storeFile = rootProject.file(signingProps.getProperty("storeFile", "tunneldash-release.keystore"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword", signingProps.getProperty("storePassword"))
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -29,6 +62,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
