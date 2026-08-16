@@ -4,14 +4,17 @@
     @com.squareup.moshi.ToJson <methods>;
 }
 -keepnames @com.squareup.moshi.JsonClass class *
--keepclassmembers class * {
-    @com.squareup.moshi.JsonClass *;
+
+# Keep everything (including metadata) for Moshi models so the
+# reflection-based KotlinJsonAdapterFactory can map constructor params.
+-keep @com.squareup.moshi.JsonClass class * {
+    *;
 }
 
-# Moshi generated adapters are looked up by name at runtime
--keepnames class **$$JsonAdapter
-
-# kotlin-reflect (used by Moshi's KotlinJsonAdapterFactory)
+# kotlin-reflect (used by Moshi's KotlinJsonAdapterFactory) needs the
+# constructor parameter metadata and Kotlin @Metadata annotation.
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, RuntimeInvisibleAnnotations, RuntimeInvisibleParameterAnnotations, AnnotationDefault, MethodParameters, Signature, InnerClasses, EnclosingMethod
+-keep class kotlin.Metadata { *; }
 -keep class kotlin.reflect.jvm.internal.** { *; }
 -dontwarn kotlin.reflect.jvm.internal.**
 
