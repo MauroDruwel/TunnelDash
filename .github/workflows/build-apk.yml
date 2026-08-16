@@ -44,7 +44,7 @@ jobs:
       run: ./gradlew assembleRelease
 
     - name: Verify APK signature
-      if: env.KEYSTORE_PASSWORD != ''
+      if: ${{ secrets.KEYSTORE_PASSWORD != '' }}
       run: |
         apksigner_output=$($ANDROID_HOME/build-tools/*/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk 2>&1)
         echo "$apksigner_output"
