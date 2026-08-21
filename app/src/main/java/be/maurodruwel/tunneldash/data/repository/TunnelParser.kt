@@ -13,7 +13,7 @@ object TunnelParser {
 
     /** Hostname -> port mapping extracted from tunnel metadata. */
     data class PortConfig(
-        val hostnameToPort: Map<String, Int> = emptyMap()
+        val hostnameToPort: Map<String, Int> = emptyMap(),
     )
 
     /**
@@ -30,8 +30,9 @@ object TunnelParser {
         val tunneldashPortData = metadata["tunneldashPort"] as? Map<String, Any>
         if (tunneldashPortData != null) {
             for ((key, value) in tunneldashPortData) {
-                val port = value.toPortValue()
-                if (port != null) hostnameToPort[key.lowercase()] = port
+                value.toPortValue()?.let {
+                    hostnameToPort[key.lowercase()] = it
+                }
             }
         } else {
             for ((key, value) in metadata) {
@@ -74,7 +75,7 @@ object TunnelParser {
 
             // Extract protocol from service URL (e.g., "rdp://..." -> "rdp")
             val protocolName = service.substringBefore("://", "").uppercase()
-            if (protocolName.isEmpty() || protocolName == service.uppercase()) continue
+            if (protocolName.isEmpty() || (protocolName == service.uppercase())) continue
 
             val hostname = rule.hostname?.lowercase()
             val port = hostname?.let { portConfig.hostnameToPort[it] }
@@ -112,15 +113,21 @@ object TunnelParser {
      */
     fun buildTunnelInfo(
         tunnel: CloudflareTunnel,
-        protocols: List<Protocol>
+        protocols: List<Protocol>,
     ): TunnelInfo {
         val connections = tunnel.connections ?: emptyList()
-        val coloNames = connections.mapNotNull { it.coloName }.distinct().joinToString(", ")
-        val originIps = connections.mapNotNull { it.originIp }.distinct().joinToString(", ")
+        val coloNames = connections.asSequence()
+            .mapNotNull { it.coloName }
+            .distinct()
+            .joinToString(", ")
+        val originIps = connections.asSequence()
+            .mapNotNull { it.originIp }
+            .distinct()
+            .joinToString(", ")
         val connectionInfo = if (coloNames.isNotEmpty() && originIps.isNotEmpty()) {
             "$coloNames - $originIps"
         } else null
-        val cloudflaredVersion = connections
+        val cloudflaredVersion = connections.asSequence()
             .mapNotNull { it.clientVersion }
             .distinct()
             .joinToString(", ")
@@ -143,10 +150,10 @@ object TunnelParser {
     @Suppress("UNCHECKED_CAST")
     fun mergeTunneldashPort(
         existingMetadata: Map<String, Any>?,
-        newPorts: Map<String, Int>
+        newPorts: Map<String, Int>,
     ): Map<String, Any> {
         val existing = (existingMetadata?.get("tunneldashPort") as? Map<String, Any>)
-            ?: emptyMap<String, Any>()
+            ?: emptyMap()
         val merged = existing.toMutableMap()
         newPorts.forEach { (hostname, port) ->
             merged[hostname] = port

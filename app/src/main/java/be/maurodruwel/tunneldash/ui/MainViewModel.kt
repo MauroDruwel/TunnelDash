@@ -25,14 +25,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class MainViewModel(
     private val preferences: AppPreferences,
-    private val cloudflareRepository: CloudflareRepository
+    private val cloudflareRepository: CloudflareRepository,
 ) : ViewModel() {
 
     // Initialization state - prevents setup screen flash
-    private val _isInitialized = MutableStateFlow(false)
+    private val _isInitialized = MutableStateFlow(value = false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
 
     // Setup state
@@ -137,8 +138,8 @@ class MainViewModel(
         try {
             val cachedJson = preferences.cachedTunnelsJson.first() ?: return
             val cachedTunnels = tunnelListAdapter.fromJson(cachedJson)
-            if (cachedTunnels != null) {
-                _tunnels.value = cachedTunnels
+            cachedTunnels?.let {
+                _tunnels.value = it
             }
             preferences.lastRefreshTimestamp.first()?.let { _lastRefreshTime.value = it }
         } catch (e: Exception) {
@@ -184,7 +185,7 @@ class MainViewModel(
                     preferences.setCloudflareApiToken(token)
                     accounts.firstOrNull()?.let { preferences.setSelectedAccountId(it.id) }
                     _tokenVerified.value = true
-                    delay(800)
+                    delay(800.milliseconds)
                     _setupStep.value = SetupStep.COMPLETE
                 }
                 .onFailure { _error.value = it.userMessage() }
@@ -314,15 +315,9 @@ class MainViewModel(
             val token = preferences.cloudflareApiToken.first()
             val accountId = preferences.selectedAccountId.first()
 
-            when {
-                token == null || accountId == null -> {
-                    _error.value = "API token or account ID is missing"
-                    return@launch
-                }
-                _tunnels.value.isEmpty() -> {
-                    _error.value = "No tunnels to sync"
-                    return@launch
-                }
+            if (token == null || accountId == null) {
+                _error.value = "API token or account ID is missing"
+                return@launch
             }
 
             _isSyncing.value = true

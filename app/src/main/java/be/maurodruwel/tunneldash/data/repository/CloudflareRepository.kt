@@ -30,7 +30,7 @@ class CloudflareRepository {
     suspend fun getAccounts(token: String): Result<List<CloudflareAccount>> {
         return try {
             val response = api.getAccounts(authHeader(token))
-            if (response.success && response.result != null) {
+            if (response.success && (response.result != null)) {
                 Result.success(response.result)
             } else {
                 Result.failure(CloudflareApiException(response.errors.firstOrNull()?.message ?: "Unknown error"))
@@ -43,7 +43,7 @@ class CloudflareRepository {
     suspend fun discoverTunnelEndpoints(
         token: String,
         accountId: String,
-        portRangeStart: String? = null
+        portRangeStart: String? = null,
     ): Result<List<TunnelInfo>> {
         return try {
             val tunnels = getTunnelsPaginated(token, accountId)
@@ -143,7 +143,7 @@ class CloudflareRepository {
             } else {
                 emptyList()
             }
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             // A single tunnel's config must never fail the whole discovery.
             emptyList()
         }
