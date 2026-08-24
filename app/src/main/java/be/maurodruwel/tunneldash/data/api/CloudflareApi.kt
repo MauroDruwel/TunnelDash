@@ -12,7 +12,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 data class UpdateTunnelRequest(
-    val metadata: Map<String, Any>
+    val metadata: Map<String, Any>,
 )
 
 interface CloudflareApi {

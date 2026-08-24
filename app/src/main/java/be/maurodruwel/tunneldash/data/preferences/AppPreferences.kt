@@ -22,7 +22,7 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "tu
  * Type-safe wrapper around the DataStore-backed preferences.
  * The Cloudflare API token is encrypted at rest via [TokenCipher].
  */
-class AppPreferences(private val context: Context) {
+class AppPreferences(context: Context) {
 
     private val tokenCipher = TokenCipher()
     private val dataStore = context.applicationContext.dataStore
@@ -48,7 +48,9 @@ class AppPreferences(private val context: Context) {
         .build()
 
     private val protocolMapType = Types.newParameterizedType(
-        Map::class.java, String::class.java, Boolean::class.javaObjectType
+        Map::class.java,
+        String::class.java,
+        Boolean::class.javaObjectType,
     )
     private val protocolMapAdapter = moshi.adapter<Map<String, Boolean>>(protocolMapType)
 

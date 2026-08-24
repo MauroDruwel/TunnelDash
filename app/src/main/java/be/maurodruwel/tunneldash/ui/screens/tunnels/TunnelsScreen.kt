@@ -52,7 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import be.maurodruwel.tunneldash.R
 import be.maurodruwel.tunneldash.data.model.TunnelInfo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +71,7 @@ fun TunnelsScreen(
     isVersionOutdated: (String?, String?) -> Boolean,
     onRefresh: () -> Unit,
     onSetProtocolEnabled: (String, Boolean) -> Unit,
-    snackbarHostState: SnackbarHostState
+    snackbarHostState: SnackbarHostState,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -103,8 +105,8 @@ fun TunnelsScreen(
                     IconButton(onClick = onRefresh, enabled = !isLoading) {
                         if (isLoading) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp
+                                modifier = Modifier.size(size = 24.dp),
+                                strokeWidth = 2.dp,
                             )
                         } else {
                             Icon(
@@ -128,7 +130,7 @@ fun TunnelsScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
                     isLoading && tunnels.isEmpty() -> LoadingState()
-                    error != null && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
+                    (error != null) && tunnels.isEmpty() -> ErrorState(error = error, onRetry = onRefresh)
                     tunnels.isEmpty() -> EmptyState(onRefresh = onRefresh)
                     else -> TunnelsList(
                         tunnels = tunnels,
@@ -294,11 +296,11 @@ private fun TunnelsList(
 
 @Composable
 private fun LastRefreshIndicator(lastRefreshTime: Long) {
-    var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
+    var currentTime by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
-            kotlinx.coroutines.delay(60_000)
+            delay(1.minutes)
             currentTime = System.currentTimeMillis()
         }
     }
@@ -354,12 +356,12 @@ private fun computeTimeAgo(timestamp: Long, currentTime: Long): TimeAgo {
 
 private fun buildCombinedCommands(
     tunnels: List<TunnelInfo>,
-    enabledProtocols: Map<String, Boolean>
+    enabledProtocols: Map<String, Boolean>,
 ): String {
-    return tunnels.flatMap { tunnel ->
-        tunnel.protocols.mapNotNull { protocol ->
+    return tunnels.asSequence().flatMap { tunnel ->
+        tunnel.protocols.asSequence().mapNotNull { protocol ->
             val key = "${tunnel.tunnel.id}_${protocol.hostname}_${protocol.serviceUrl}"
-            if (enabledProtocols.getOrDefault(key, false)) {
+            if (enabledProtocols.getOrDefault(key, defaultValue = false)) {
                 buildCloudflaredCommand(tunnel, protocol)
             } else null
         }

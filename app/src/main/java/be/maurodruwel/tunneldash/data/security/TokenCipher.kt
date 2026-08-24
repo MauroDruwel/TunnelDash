@@ -24,7 +24,7 @@ class TokenCipher {
         generator.init(
             KeyGenParameterSpec.Builder(
                 KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
             )
                 .setBlockModes(BLOCK_MODE)
                 .setEncryptionPaddings(ENCRYPTION_PADDING)
@@ -50,7 +50,7 @@ class TokenCipher {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(encrypted), Charsets.UTF_8)
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             // Key rotation, invalid payload, or migration from plaintext storage.
             null
         }

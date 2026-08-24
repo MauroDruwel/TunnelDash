@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
-import be.maurodruwel.tunneldash.R
 import be.maurodruwel.tunneldash.ui.MainViewModel
 import be.maurodruwel.tunneldash.ui.screens.settings.SettingsScreen
 import be.maurodruwel.tunneldash.ui.screens.setup.SetupScreen
@@ -65,7 +64,7 @@ fun TunnelDashApp() {
     if (!isInitialized) {
         Box(
             modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             CircularProgressIndicator()
         }
